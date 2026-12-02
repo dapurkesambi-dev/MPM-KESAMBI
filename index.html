@@ -1407,7 +1407,7 @@ async function addCarlito(d){try{window._CARL=window._CARL||await Promise.all(['
 async function pmPDF(fn,D){const J=await needPDF(true);const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
   const host=document.createElement('div');host.id='view';host.style.cssText='position:absolute;left:-30000px;top:0;width:1250px';for(const[k,v]of[['height','auto'],['overflow','visible']])host.style.setProperty(k,v,'important');
   const c=t.cloneNode(true);c.style.setProperty('width','1250px','important');
-  await needH2C();const KIMG={};{host.appendChild(c);document.body.appendChild(host);await new Promise(r=>setTimeout(r,50));for(const td of c.querySelectorAll('td')){const r=td.dataset.r||'';if(!/^K\d+$/.test(r))continue;if(td.querySelector('.k2h')){KIMG[r]={hdr:1};continue}const ps=[td.querySelector('.k2a'),td.querySelector('.k2b')];if(!ps[0])continue;const o=[];for(const p of ps){if(!p){o.push(null);continue}const kid=p.firstElementChild?p:null;try{const box=document.createElement('div');box.style.cssText='display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:1px;background:transparent';[...p.childNodes].forEach(n=>box.appendChild(n.cloneNode(true)));p.innerHTML='';p.appendChild(box);const cv=await html2canvas(box,{scale:4,backgroundColor:null,logging:false});o.push({u:cv.toDataURL('image/png'),w:cv.width,h:cv.height})}catch(e){o.push(null)}}KIMG[r]={parts:o};}host.remove();host.innerHTML=''}
+  await needH2C();const KIMG={};{host.appendChild(c);document.body.appendChild(host);await new Promise(r=>setTimeout(r,50));/* cepat: lencana Data Rinci/Surat Libur ditulis sebagai teks, bukan gambar per sel */host.remove();host.innerHTML=''}
   c.querySelectorAll('td').forEach(td=>{const r=td.dataset.r||'';if(KIMG[r]){td.dataset.img=r;td.textContent=' ';return}if(/^E\d+$/.test(r)&&!td.closest('tr.rh')){const on=td.querySelector('.cb.on,input:checked');(td.querySelector('.cb,input')?(td.dataset.cb=on?'1':'0',td.textContent=' '):0)}
     if(/^K\d+$/.test(r)&&!td.closest('tr.rh')){const a=td.querySelector('.k2a'),b=td.querySelector('.k2b');td.textContent=(a?(a.querySelector('.ok')?'Ada':'Belum'):'')+(b&&/Libur/.test(b.textContent)?' | Libur'+(/Lihat/.test(b.textContent)?' (surat ada)':' (surat belum)'):'')}
     if(td.querySelector('.sn')){const sn=td.querySelector('.sn');td.dataset.t=sn.querySelector('b').textContent+[...sn.querySelectorAll('.snx')].map(z=>'\n'+z.textContent).join('');td.textContent=td.dataset.t}if(td.querySelector('.k2h'))td.textContent='Data Rinci / Surat Libur'});
@@ -1488,7 +1488,7 @@ function tarikDlg(){if(!isAdmin()){toast('Masuk admin dulu untuk menarik data');
     m.remove();busy('Menarik data '+sheetName(si)+'…',async()=>{
       if(ar)await apiPost({act:'setDrive',link:fd});
       const c0=cur,J=await needPDF(true),d=new J({orientation:'landscape',unit:'mm',format:'a4'});d._mpmN=0;
-      try{cur=si;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}await pmPDF(null,d)}finally{cur=c0;render()}
+      toast('1/3 Menyiapkan tabel '+sheetName(si)+'…');try{cur=si;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}toast('2/3 Membuat PDF…');await pmPDF(null,d)}finally{cur=c0;render()}
       let x0=195,y;if(d._rkY&&d._rkY+42<200){d.setPage(d._rkPg);y=d._rkY+8}else{y=(d.lastAutoTable&&d.lastAutoTable.finalY||150)+6;x0=215;if(y>165){d.addPage();y=20}}
       const FN=d.getFontList()['Carlito']?'Carlito':'helvetica';d.setTextColor(0);d.setFont(FN,'normal');d.setFontSize(9);
       d.text('Ditarik pada '+new Date().toLocaleString('id-ID'),x0,y);d.text('Petugas Penanggung Jawab Data,',x0,y+5);
@@ -1496,7 +1496,7 @@ function tarikDlg(){if(!isAdmin()){toast('Masuk admin dulu untuk menarik data');
       d.setFont(FN,'bold');d.text(p.nama,x0,y+32);d.setFont(FN,'normal');if(p.jab)d.text(p.jab,x0,y+37);
       mpmStamp(d,[si]);const _t=new Date(),_j=String(_t.getHours()).padStart(2,'0')+'.'+String(_t.getMinutes()).padStart(2,'0');const nm=`Data_PM_${iso(dOf(si-1))}_${HARI[si-1]}_ditarik_${iso(_t)}_jam_${_j}.pdf`;const blob=d.output('blob');
       if(dl)await saveFile(nm,blob);let AJ=null,AE='';
-      if(ar){try{const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});AJ=await apiPost({act:'arsipPDF',name:nm,data:b64})}catch(e){AE=e.message||String(e)}}
+      if(ar){toast('3/3 Mengunggah ke Google Drive…');try{const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});AJ=await apiPost({act:'arsipPDF',name:nm,data:b64})}catch(e){AE=e.message||String(e)}}
       hasilDlg({si,nm,blob,dl,ar,AJ,AE,teks:ringkasWA(si,p)})})}}
 function hasilDlg(o){document.querySelectorAll('#hdlg').forEach(x=>x.remove());const m=document.createElement('div');m.id='hdlg';m.className='mdl';const url=URL.createObjectURL(o.blob);
   const st=[];if(o.dl)st.push(`<div class="hs ok"><b>✓ PDF diunduh ke perangkat</b><small>${esc(o.nm)}</small></div>`);
