@@ -1404,7 +1404,8 @@ async function pmSnap(){const t=document.querySelector('#view table');if(!t)thro
   return snapClone(box,'view','DATA PM MINGGUAN — '+SPPG,`Periode ${rgTxt(st.senin)} · ${sheetName(cur)} · dicetak ${new Date().toLocaleString('id-ID')}`,tw+sw+10)}
 async function addCarlito(d){try{window._CARL=window._CARL||await Promise.all(['Carlito-Regular','Carlito-Bold'].map(async n=>{let r=await fetch('fonts/'+n+'.ttf').catch(()=>null);if(!r||!r.ok)r=await fetch(n+'.ttf');if(!r.ok)throw 0;const b=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)}));
   d.addFileToVFS('Carlito-Regular.ttf',_CARL[0]);d.addFont('Carlito-Regular.ttf','Carlito','normal');d.addFileToVFS('Carlito-Bold.ttf',_CARL[1]);d.addFont('Carlito-Bold.ttf','Carlito','bold');return 'Carlito'}catch(e){return 'helvetica'}}
-async function pmPDF(fn,D){const J=await needPDF(true);const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
+async function ensureRD(){try{if(typeof isAdmin==='function'&&isAdmin()&&API()&&!Object.keys(RD||{}).some(k=>k[0]!=='_'))await loadRinci()}catch(e){}}
+async function pmPDF(fn,D){if(!D)await ensureRD();const J=await needPDF(true);const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
   const host=document.createElement('div');host.id='view';host.style.cssText='position:absolute;left:-30000px;top:0;width:1250px';for(const[k,v]of[['height','auto'],['overflow','visible']])host.style.setProperty(k,v,'important');
   const c=t.cloneNode(true);c.style.setProperty('width','1250px','important');
   await needH2C();const KIMG={};{host.appendChild(c);document.body.appendChild(host);await new Promise(r=>setTimeout(r,50));/* cepat: lencana Data Rinci/Surat Libur ditulis sebagai teks, bukan gambar per sel */host.remove();host.innerHTML=''}
@@ -1428,14 +1429,14 @@ async function pmPDF(fn,D){const J=await needPDF(true);const t=document.querySel
 /* ===== PAKET DATA MPM: data mesin di dalam PDF, dibaca BAST / Log Driver / TakarGizi ===== */
 function paketHari(si){const sh=M.sheets[0];const po=r=>{const m=sh.merges.find(x=>x[1]===8&&x[3]===8&&r>=x[0]&&r<=x[2]);return String(sh.cells['H'+(m?m[0]:r)]?.v||'').trim().toLowerCase()==='kecil'?'kecil':'besar'};
   const dt=si>0?dOf(si-1):null;
-  const sek=blocks().map(b=>{const x=SINFO[b.nm]||{};const kel=b.rows.map(rw=>({nama:rw.lb,porsi:po(rw.r),masuk:si>0?raw(si,'E'+rw.r)!==false:true,jumlah:num(val(si,'F'+rw.r)),dasar:num(val(0,'F'+rw.r))}));
-    const tot=kel.reduce((a,k)=>a+k.jumlah,0);return {nama:b.nm,kategori:katOfName(b.nm),npsn:x.npsn&&x.npsn!=='-'?x.npsn:'',alamat:x.al&&x.al!=='-'?x.al:'',jam:x.jam||'',pic:x.pic&&x.pic!=='-'?x.pic:'',
+  const sek=blocks().map(b=>{const x=SINFO[b.nm]||{};const pf=(typeof RD!=='undefined'&&RD&&RD[b.nm]&&RD[b.nm].prof)||{};const cl=v=>{v=String(v??'').trim();return v&&v!=='-'?v:''};const jr=parseFloat(String((st.jarak||{})[b.nm]??'').replace(',','.'));const kel=b.rows.map(rw=>({nama:rw.lb,porsi:po(rw.r),masuk:si>0?raw(si,'E'+rw.r)!==false:true,jumlah:num(val(si,'F'+rw.r)),dasar:num(val(0,'F'+rw.r))}));
+    const tot=kel.reduce((a,k)=>a+k.jumlah,0);return {nama:b.nm,kategori:katOfName(b.nm),npsn:x.npsn&&x.npsn!=='-'?x.npsn:'',alamat:x.al&&x.al!=='-'?x.al:'',jam:x.jam||'',pic:cl(pf.pic)||cl(x.pic),hp:cl(pf.wapic)||cl(x.hp),kepsek:cl(pf.ks),jarak:jr>0?jr:null,
       nonaktif:!!(st.na||{})[b.nm],libur:si>0&&kel.every(k=>!k.masuk),total:tot,kecil:kel.filter(k=>k.porsi==='kecil').reduce((a,k)=>a+k.jumlah,0),besar:kel.filter(k=>k.porsi==='besar').reduce((a,k)=>a+k.jumlah,0),kelompok:kel}});
   return {tanggal:dt?iso(dt):null,hari:si>0?HARI[si-1]:'DATA BASE',label:sheetName(si),sekolah:sek,total:sek.reduce((a,x)=>a+x.total,0),kecil:sek.reduce((a,x)=>a+x.kecil,0),besar:sek.reduce((a,x)=>a+x.besar,0)}}
 function paketMPM(sis){clearCache();return {format:'MPM-KESAMBI',versi:1,sppg:SPPG,id_sppg:'L2XASFSF',minggu:st.senin,periode:rgTxt(st.senin),jenis:sis.length>1?'mingguan':'harian',dibuat:new Date().toISOString(),hari:sis.map(paketHari)}}
 function mpmStamp(d,sis){const j=JSON.stringify(paketMPM(sis));const b64=btoa(unescape(encodeURIComponent(j)));
   d.setProperties({title:'Data PM — '+SPPG,subject:'MPMDATA:'+b64+':MPMEND',author:SPPG,keywords:'MPM-KESAMBI',creator:'Aplikasi MPM Kesambi'})}
-async function pmPDFMinggu(){const c0=cur;const J=await needPDF(true);const d=new J({orientation:'landscape',unit:'mm',format:'a4'});d._mpmN=0;
+async function pmPDFMinggu(){await ensureRD();const c0=cur;const J=await needPDF(true);const d=new J({orientation:'landscape',unit:'mm',format:'a4'});d._mpmN=0;
   try{for(let si=1;si<=5;si++){cur=si;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}await pmPDF(null,d)}}finally{cur=c0;render()}
   mpmStamp(d,[1,2,3,4,5]);await saveFile(`Data_PM_MINGGUAN_${safeN(rgTxt(st.senin))}.pdf`,d.output('blob'))}
 /* ===== TARIK DATA HARIAN: ttd petugas, PDF, arsip Google Drive, ringkasan WhatsApp ===== */
@@ -1646,7 +1647,11 @@ async function pmXLSX(){if(!window.XLSX)throw new Error('Pustaka Excel belum ter
   finally{cur=c0;render()}
   await saveFile(`Data_PM_${safeN(rgTxt(st.senin))}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]))}
 
+function jarakDlg(){if(!isAdmin())return toast('Masuk sebagai admin dulu untuk mengatur jarak');document.querySelectorAll('#jdlg').forEach(x=>x.remove());const J=st.jarak||{};const m=document.createElement('div');m.id='jdlg';m.className='mdl';
+  m.innerHTML=`<div style="width:min(520px,94vw);max-height:86vh;overflow:auto"><b style="font-size:15px">📏 Jarak dari SPPG ke sekolah/pos (km)</b><p style="margin:6px 0 10px;color:#5a6b7d">Diisi sekali. Ikut tersimpan di PDF MPM untuk Generator BAST & Log Driver.</p>${blocks().map(b=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">${esc(b.nm)}</span><input data-jr="${esc(b.nm)}" inputmode="decimal" placeholder="km" value="${esc(J[b.nm]??'')}" style="width:90px;padding:5px;border:1px solid #c8d3df;border-radius:6px"></label>`).join('')}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="kb" data-jx>Batal</button><button class="kb" data-js style="font-weight:700">Simpan</button></div></div>`;
+  document.body.appendChild(m);m.onclick=e=>{if(e.target===m||e.target.dataset.jx!=null)m.remove();else if(e.target.dataset.js!=null){const o={};m.querySelectorAll('[data-jr]').forEach(i=>{const v=i.value.trim().replace(',','.');if(v&&parseFloat(v)>0)o[i.dataset.jr]=parseFloat(v)});st.jarak=o;queue();m.remove();toast('Jarak tersimpan')}}}
 function dlPM(btn){const fn=x=>`Data_PM_${safeN(rgTxt(st.senin))}_${safeN(sheetName(cur))}.${x}`;dlMenu(btn,[
+  ['📏 Atur jarak sekolah','Khusus admin · km dari SPPG, ikut terbawa di PDF',()=>jarakDlg()],
   ['📄 PDF harian','Tab hari ini · bisa dibaca BAST, Driver, TakarGizi',()=>{if(cur===0)return toast('Pilih dulu tab hari (Senin–Jumat) di bawah');busy('Menyiapkan PDF harian…',async()=>pmPDF(fn('pdf')))}],
   ['📚 PDF mingguan','Senin–Jumat dalam satu file · bisa dibaca aplikasi lain',()=>busy('Menyiapkan PDF mingguan (5 hari)…',pmPDFMinggu)],
   ['📊 Excel','Sama seperti tampilan, semua tab hari',()=>busy('Menyiapkan Excel…',pmXLSX)],
