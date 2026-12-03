@@ -744,6 +744,13 @@ html body #view .k2 .ksb{grid-column:1/-1;justify-self:center;margin:3px auto 4p
 html body #view .k2 .ksb{padding:2px 9px!important;font-size:10.5px!important;min-height:0!important;height:auto!important;line-height:1.4!important;border-radius:10px!important;width:auto!important}
 html body #view .k2 .ksb:hover{background:#C0392B;color:#fff}
 #sxdlg .sxr{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #F2B8B5;border-left:4px solid #C0392B;border-radius:8px;background:#FDECEA;margin-bottom:6px;color:#8A1C14}#sxdlg .sxr i{font-style:normal;color:#555}
+
+/* percepat Data Rinci: baris di luar layar tidak digambar sampai digulir */
+#rinci .rtbl tbody tr{content-visibility:auto;contain-intrinsic-size:auto 38px}
+
+#rinci .rtbl .ein{display:inline-block;min-width:44px;min-height:22px;padding:3px 5px;border:1px solid transparent;border-radius:4px;cursor:text;white-space:nowrap;text-transform:uppercase}
+#rinci.editing .rtbl .ein:hover,#rinci .rtbl .ein:focus{border-color:#c9d4e0;background:#fff;outline:none}
+#rinci select.rst.rab{color:#C0392B!important;font-weight:700;background:#FDECEA!important}
 </style></head><body>
 <nav id="snav"><div class="brand"><b>Manajemen PM</b><small>SPPG Indramayu Anjatan Kedungwungu</small></div>
 <button id="rekapBtn" type="button" class="ni rk"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Rekapitulasi</span></button>
@@ -856,7 +863,7 @@ function val(si,ref){const k=si+'!'+ref;if(k in cache)return cache[k];cache[k]=0
   const c=M.sheets[si].cells[ref],o=st.ov[si]||{};let v;
   if(ref==='F3')v=titleCell(si);
   else if(si===0&&ref[0]==='F'&&st.man&&st.man[ref.slice(1)]!=null)v=st.man[ref.slice(1)];
-  else if(si>0&&ref[0]==='F'&&isChkRow(si,ref.slice(1))){const rr=ref.slice(1),on=raw(si,'E'+rr);v=!on?0:('MAN'+rr) in o?num(o['MAN'+rr]):ref in o?num(o[ref]):num(val(0,ref))}
+  else if(si>0&&ref[0]==='F'&&isChkRow(si,ref.slice(1))){const rr=ref.slice(1),on=raw(si,'E'+rr);v=!on?0:('MAN'+rr) in o?num(o['MAN'+rr]):Math.max(0,(ref in o?num(o[ref]):num(val(0,ref)))-num(o['ABS'+rr]))}
   else if(ref in o)v=o[ref];
   else if(c&&c.f!=null)v=evalF(si,c.f);
   else v=c?c.v:null;
@@ -910,7 +917,7 @@ const LEFT=[0,34];
 /* hari aktif (1–5) minggu berjalan sesuai tanggal hari ini; 0 = di luar Senin–Jumat minggu ini */
 const hariIni=()=>{if(typeof VW!=='undefined'&&VW)return 0;for(let i=1;i<=5;i++)if(iso(dOf(i-1))===todayJ())return i;return 0};
 /* jumlah data rinci yang berlaku di hari si (perubahan berlaku mulai hari diubah) */
-const rinciHari=(si,r)=>{const o=st.ov[si]||{};return si>0&&('F'+r) in o?num(o['F'+r]):rinciN(r)};
+const rinciHari=(si,r)=>{const o=st.ov[si]||{};return Math.max(0,(si>0&&('F'+r) in o?num(o['F'+r]):rinciN(r))-(si>0?num(o['ABS'+r]):0))};
 const rinciN=r=>{const o=st.ov[0]||{},k='F'+r;return num(k in o?o[k]:M.sheets[0].cells[k]?.v)};
 const lbRow=r=>String(M.sheets[0].cells['D'+r]?.v||'').trim();
 const nmRow=r=>{const m=M.sheets[0].merges.find(m=>m[1]===3&&r>=m[0]&&r<=m[2]);return m?String(M.sheets[0].cells['C'+m[0]]?.v||'').trim():''};
@@ -1122,7 +1129,7 @@ function restoreRinci(){const inp=document.createElement('input');inp.type='file
     if(API())await pushRinci(true);else saveRD();queue();try{rRender()}catch(e){}render();toast('Data rinci '+ks.length+' KPM dipulihkan')}
   catch(e){toast('Gagal: '+(/password|Invalid/i.test(e.message)?'sandi salah':e.message))}};inp.click()}
 document.addEventListener('click',e=>{if(e.target.closest('#rBak')){e.stopPropagation();backupRinci()}if(e.target.closest('#rRes')){e.stopPropagation();restoreRinci()}},true);
-const STATUS=['Aktif','Non aktif','Tidak makan','Pindah','Keluar'];
+const STATUS=['Aktif','Izin','Sakit','Alpa','Pindah','Keluar'];const ABSV=new Set(['Izin','Sakit','Alpa']);
 const normN=s=>String(s||'').toUpperCase().replace(/\(.*?\)/g,'').replace(/\bSMAN\b/,'SMA').replace(/\bSDN\b/,'SD').replace(/[^A-Z0-9]/g,'');
 const fi=(H,re)=>H.findIndex(h=>re.test(String(h).trim()));
 function IX(d,g){const H=g?d.gh:d.sh;return g?{n:fi(H,/^nama/i),jk:fi(H,/^jk/i),k:fi(H,/^jabatan/i),s:fi(H,/^status/i)}:{n:fi(H,/^nama lengkap/i),jk:fi(H,/^jk$/i),k:fi(H,/^(kelas|kelompok|jabatan)$/i),s:fi(H,/^status$/i)}}
@@ -1243,11 +1250,11 @@ $('rbody').addEventListener('mousedown',e=>{if(!rEdit)return;const el=e.target.c
 document.addEventListener('keydown',e=>{if(!rEdit||!SEL||$('rinci').classList.contains('hide'))return;const T=trs();
   if(e.shiftKey&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&e.target.closest&&e.target.closest('#rbody .rtbl')){e.preventDefault();SEL.b=Math.max(0,Math.min(T.length-1,SEL.b+(e.key==='ArrowDown'?1:-1)));selPaint();return}
   const k=e.key.toLowerCase();if(!(e.ctrlKey||e.metaKey))return;const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);
-  if(k==='c'&&b>a){e.preventDefault();const v=T.slice(a,b+1).map(tr=>{const el=tr.querySelector(`[data-c="${SEL.c}"]`);return el?el.value:''}).join('\n');copyTxt(v);toast(`${b-a+1} sel disalin`)}
-  if(k==='d'&&b>a){e.preventDefault();const el=T[a].querySelector(`[data-c="${SEL.c}"]`);applyPaste([[el.value]],a,SEL.c,b-a+1)}});
+  if(k==='c'&&b>a){e.preventDefault();const v=T.slice(a,b+1).map(tr=>{const el=tr.querySelector(`[data-c="${SEL.c}"]`);return el?(el.value??el.dataset.v??''):''}).join('\n');copyTxt(v);toast(`${b-a+1} sel disalin`)}
+  if(k==='d'&&b>a){e.preventDefault();const el=T[a].querySelector(`[data-c="${SEL.c}"]`);applyPaste([[el.value??el.dataset.v??'']],a,SEL.c,b-a+1)}});
 function copyTxt(t){try{navigator.clipboard.writeText(t)}catch(e){}const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove()}
 document.addEventListener('copy',e=>{if(!rEdit||!SEL||Math.abs(SEL.a-SEL.b)<1||$('rinci').classList.contains('hide'))return;const T=trs(),a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);
-  e.clipboardData.setData('text/plain',T.slice(a,b+1).map(tr=>{const el=tr.querySelector(`[data-c="${SEL.c}"]`);return el?el.value:''}).join('\n'));e.preventDefault()});
+  e.clipboardData.setData('text/plain',T.slice(a,b+1).map(tr=>{const el=tr.querySelector(`[data-c="${SEL.c}"]`);return el?(el.value??el.dataset.v??''):''}).join('\n'));e.preventDefault()});
 document.addEventListener('paste',e=>{if(!rEdit||$('rinci').classList.contains('hide'))return;const el=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#rbody .rtbl [data-c]');const tgt=el||(SEL&&trs()[Math.min(SEL.a,SEL.b)]?.querySelector(`[data-c="${SEL.c}"]`));if(!tgt)return;
   const txt=(e.clipboardData||window.clipboardData).getData('text');if(!txt)return;const lines=txt.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(l=>l.split('\t'));
   const T=trs(),k=T.indexOf(tgt.closest('tr[data-i]')),c=+tgt.dataset.c;const multi=SEL&&SEL.c===c&&Math.abs(SEL.a-SEL.b)>0;
@@ -1275,6 +1282,7 @@ function setCb(tr,on){const inp=tr.querySelector('.rcb');if(!inp)return;inp.chec
 function dPaint(){document.querySelectorAll('#rbody tr.fill').forEach(t=>t.classList.remove('fill'));if(!DRG||DRG.mode!=='fill')return;const T=trs(),a=Math.min(DRG.from,DRG.to),b=Math.max(DRG.from,DRG.to);for(let k=a;k<=b;k++)T[k]&&T[k].classList.add('fill')}
 $('rbody').addEventListener('mouseover',e=>{if(!DRG)return;const tr=e.target.closest('tr[data-i]');if(!tr)return;if(DRG.mode==='cb')setCb(tr,DRG.on);else{DRG.to=trs().indexOf(tr);dPaint()}});
 document.addEventListener('mouseup',()=>{if(!DRG)return;const D=DRG;DRG=null;if(D.mode==='fill'){const T=trs(),a=Math.min(D.from,D.to),b=Math.max(D.from,D.to);dPaint();if(b>a){const d=RD[rSel],g=rG(),I=IX(d,g),A=rArr();let n=0;
+    if(ABSV.has(D.val)){const si=hariAbs();if(!si){toast('Pilih dulu tab hari (Senin–Jumat)');return}const m=absMap(rSel,si);for(let k=a;k<=b;k++){const x=A[+T[k].dataset.i];if(stOf(x[I.s])==='Aktif'){m[absKey(d,g,x)]=D.val;n++}}absSimpan(rSel,si,m);saveRD();clearCache();render();queue();rRender();toast(`${n} orang ${D.val} — hanya ${sheetName(si)}`);return}
     for(let k=a;k<=b;k++){const x=A[+T[k].dataset.i];if(stOf(x[I.s])!==D.val){x[I.s]=D.val.toUpperCase();n++}}if(n){logA('Ubah status (tarik)',(b-a+1)+' baris','STATUS → '+D.val+' ('+n+' berubah)');saveRD();syncPM(rSel);rRender();toast(`${n} orang diubah jadi ${D.val}`)}}}});
 
 let ASX=null,LMY=0,LMX=0;
@@ -1302,7 +1310,7 @@ function desaKec(al){al=String(al||'').replace(/^Alamat:\s*/i,'');let desa='',ke
 function snSub(nm,x){const pr=(RD[nm]&&RD[nm].prof)||{};const isB3=katOfName(nm)==='B3';
   const al=String(pr.alamat||x.l2||'').replace(/^Alamat:\s*/i,'').trim();if(isB3)return al?'Alamat: '+al:'';
   const n=pr.npsn||((String(x.l1||'').match(/NPSN:\s*(\d{6,10})/i)||[])[1]);return (n?'NPSN '+n:'NPSN —')+(al?'\nAlamat: '+al:'')}
-function rRender(){const _sv=[...document.querySelectorAll('#rinci *, #rinci')].filter(e=>e.scrollTop||e.scrollLeft).map(e=>[e.id||e.className,e.scrollTop,e.scrollLeft]);_rRender();requestAnimationFrame(()=>{});for(const[k,t,l]of _sv){const e=[...document.querySelectorAll('#rinci *, #rinci')].find(x=>(x.id||x.className)===k);if(e){e.scrollTop=t;e.scrollLeft=l}}}
+function rRender(){const _sv=[...document.querySelectorAll('#rinci, #rinci .rmain, #rinci .rlist, #rinci .rtbl, #rbody')].filter(e=>e.scrollTop||e.scrollLeft).map(e=>[e.id||e.className,e.scrollTop,e.scrollLeft]);_rRender();requestAnimationFrame(()=>{});for(const[k,t,l]of _sv){const e=[...document.querySelectorAll('#rinci *, #rinci')].find(x=>(x.id||x.className)===k);if(e){e.scrollTop=t;e.scrollLeft=l}}}
 function _rRender(){SEL=null;const bs=blocks(),d=RD[rSel],h=hitung(rSel);
   const KC={SD:['SD / MI','#B4501A','#FEF4EC'],TK:['PAUD / TK / RA','#1452A0','#F0F6FD'],SMA:['SMA / SMK / MA','#4B2FA0','#F5F2FD'],B3:['B3 — Balita, Busui, Bumil','#A3203F','#FDF1F4'],SMP:['SMP / MTs','#8A5D00','#FDF8EA'],SLB:['SLB','#8E1B66','#FCF0F8'],PONPES:['Pondok Pesantren','#5E4126','#FAF5EF'],UJI:['Uji Organoleptik','#1F7A6B','#EEF8F6'],LAIN:['Lainnya','#555F6D','#F5F6F8']};
   const sh0=M.sheets[0],katOf=r=>{for(const k in KAT){const h=rowOfA(sh0,KAT[k].hdr),T=rowOfA(sh0,KAT[k].tot);if(r>h&&r<T)return k}return ''};
@@ -1319,12 +1327,12 @@ function _rRender(){SEL=null;const bs=blocks(),d=RD[rSel],h=hitung(rSel);
     const pages=Math.max(1,Math.ceil(rows.length/PER));if(rPage>=pages)rPage=0;const view=rows.slice(rPage*PER,rPage*PER+PER);
     const ORD=[0,...(I.s>0?[I.s]:[]),...H.map((_,i)=>i).filter(i=>i!==0&&i!==I.s)];
     const HX=h=>RHIDE.test(h)||(!!d.b3&&!g&&!!B3H[rSub]&&B3H[rSub].test(h));if(d.b3)b3calc(d);else schCalc(d);
-    const cell=(x,ci)=>(d.b3?B3CALC.test(H[ci]):/^(VERIFIKASI MBG|ALASAN)$/.test(H[ci]))?b3cell(x[ci],H[ci]):!rEdit?`<span class="ro${ci===I.s&&stOf(x[ci])!=='Aktif'?' st-off':''}">${esc(ci===I.s?stOf(x[ci]):x[ci])}</span>`:ci===I.s?`<span class="fhw"><select class="rst" data-c="${ci}">${[...new Set([...STATUS,stOf(x[ci])])].map(v=>`<option${v===stOf(x[ci])?' selected':''}>${esc(v)}</option>`).join('')}</select><i class="fh" title="Tarik ke bawah untuk menyalin status ini"></i></span>`:`<input data-c="${ci}" value="${esc(x[ci])}" size="${Math.max(3,Math.min(28,String(x[ci]||H[ci]).length+1))}">`;
+    const ABS=hariAbs()?absMap(rSel,hariAbs()):{};const cell=(x,ci)=>(d.b3?B3CALC.test(H[ci]):/^(VERIFIKASI MBG|ALASAN)$/.test(H[ci]))?b3cell(x[ci],H[ci]):!rEdit?`<span class="ro${ci===I.s&&(stOf(x[ci])!=='Aktif'||ABS[absKey(d,g,x)])?' st-off':''}">${esc(ci===I.s?(stOf(x[ci])==='Aktif'&&ABS[absKey(d,g,x)]?ABS[absKey(d,g,x)]+' ('+(HARI[hariAbs()-1]||'')+')':stOf(x[ci])):x[ci])}</span>`:ci===I.s?`<span class="fhw"><select class="rst${ABS[absKey(d,g,x)]?' rab':''}" data-c="${ci}">${(()=>{const cv=ABS[absKey(d,g,x)]&&stOf(x[ci])==='Aktif'?ABS[absKey(d,g,x)]:stOf(x[ci]);return [...new Set([...STATUS,cv])].map(v=>`<option${v===cv?' selected':''}>${esc(v)}</option>`).join('')})()}</select><i class="fh" title="Tarik ke bawah untuk menyalin status ini"></i></span>`:`<span class="ein" data-c="${ci}" data-v="${esc(x[ci]??'')}" data-sz="${Math.max(3,Math.min(28,String(x[ci]||H[ci]).length+1))}" tabindex="0">${esc(x[ci]??'')}</span>`;
     main=`<div class="rprof">${rEdit?`<span style="float:right;display:flex;gap:6px"><button id="rNaK" class="rbtn">${(st.na||{})[rSel]?'▶ Aktifkan KPM':'⏸ Nonaktifkan KPM'}</button><button id="rDelK" class="rbtn danger">🗑 Hapus KPM</button></span>`:''}${(st.na||{})[rSel]?`<div class="nabar">⏸ KPM ini <b>nonaktif</b> sejak ${esc(st.na[rSel].t)} — semua jumlah PM-nya 0 di Data PM. Alasan: ${esc(st.na[rSel].al)}</div>`:''}<h2>${esc(p.nama||rSel)} <button id="rDl" class="rbtn rdl">🔒 Unduh data ini</button>${d.b3?' <button id="rB3x" class="rbtn b3x">⬇ Tarik data B3 (Excel)</button>':''}</h2>${profTbl(p)}${d.demo?'<p class="demo">Data contoh (nama palsu). Impor file BNBA asli untuk memakai data sebenarnya.</p>':''}</div>
     <div class="rsum"><table><tr><th>Sub Kategori</th><th>Porsi</th><th>L</th><th>P</th><th>Jumlah PM</th><th>Dikecualikan</th></tr>${sum}</table>
     ${h.unk.n?`<div class="runk">⚠ <b>${h.unk.n}</b> orang aktif belum masuk hitungan karena kelasnya tidak dikenali: <b>${esc([...h.unk.k].slice(0,6).join(', '))}</b>${h.unk.k.size>6?' …':''}. Perbaiki kolom Kelas-nya (contoh: X-01, XI IPA 2, 7A, KELAS 3).</div>`:''}<div class="ralg">${(()=>{let n=0,sc=0;for(const g of[0,1]){const ia=iA(d,g);if(ia<0)continue;for(const x of(g?d.gx:d.sx))if(String(x[ia]||'').trim()){n++;if((d._scan||{})[pKey(x,g)])sc++}}return n?`<b>${n}</b> orang punya alergi · formulir bertanda tangan: <b>${sc}/${n}</b> <button id="rAlg" class="rbtn sm">${rAlgOnly?'Tampilkan semua':'Tampilkan yang alergi'}</button>`:'Belum ada data alergi.'})()}</div></div>
     <div class="rtabs"><button data-t="siswa" class="${!g?'on':''}">A. Data peserta didik (${d.sx.length})</button><button data-t="guru" class="${g?'on':''}"${d.b3?' style="display:none"':''}>B. Data guru &amp; tendik (${d.gx.length})</button>
-    <span class="sp"></span><button id="rEdit" class="redit2${rEdit?' on':''}">${rEdit?'✓ Selesai':'<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z\"/></svg> Edit'}</button><input id="rQ" placeholder="Cari nama / NIK / NISN…" value="${esc(rQ)}">${rEdit?'<button id="rAdd" class="rbtn">+ Tambah</button>':''}</div>
+    <span class="sp"></span><button type="button" class="redit2" onclick="absenDlg()" title="Tandai yang tidak hadir hari ini — daftar nama tidak berubah">📋 Absen harian</button><button id="rEdit" class="redit2${rEdit?' on':''}">${rEdit?'✓ Selesai':'<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z\"/></svg> Edit'}</button><input id="rQ" placeholder="Cari nama / NIK / NISN…" value="${esc(rQ)}">${rEdit?'<button id="rAdd" class="rbtn">+ Tambah</button>':''}</div>
     ${!g?`<div class="subc"><span>Sub kategori:</span><button class="sbc${!rSub?' on':''}" data-sub="">Semua <b>${R.length}</b></button>${BR.filter(b=>!/guru/i.test(b.lb)).map(b=>{const k=b.lb.toLowerCase(),n=R.filter(x=>subOf(x)===k).length,po=String(raw(0,'H'+((M.sheets[0].merges.find(m=>m[1]===8&&b.r>=m[0]&&b.r<=m[2])||[b.r])[0]))||'').trim();return `<button class="sbc${rSub===k?' on':''} ${/besar/i.test(po)?'pb':'pk'}" data-sub="${esc(k)}">${esc(b.lb)} <b>${n}</b><small>${esc(po)}</small></button>`}).join('')}${(()=>{const u=R.filter(x=>!BR.some(b=>b.lb.toLowerCase()===subOf(x))).length;return u?`<button class="sbc warn${rSub==='?'?' on':''}" data-sub="?">Tidak dikenali <b>${u}</b></button>`:''})()}</div>`:''}${rEdit?'<p class="rhint">💡 Ubah status banyak orang sekaligus: <b>tarik titik biru</b> di pojok kotak Status ke bawah (seperti Excel).</p>':''}${pages>1?`<div class="rpg">Menampilkan ${rPage*PER+1}–${Math.min(rows.length,rPage*PER+PER)} dari ${rows.length} · ${Array.from({length:pages},(_,i)=>`<button data-p="${i}" class="${i===rPage?'on':''}">${i+1}</button>`).join('')}</div>`:''}
     <div class="rtbl"><table>${thead2([...ORD.flatMap(ci=>ci===I.s&&!g?[H[ci],'SUB KATEGORI']:[H[ci]]).map(x=>HX(x)?null:(/^no\. urut kabeh$/i.test(x)?'No':x)).filter(x=>x!=null)],rEdit?['Aksi']:[])}
     ${view.map(([x,i],vj)=>`<tr class="${stOf(x[I.s])!=='Aktif'?'off':''}" data-i="${i}">${ORD.map(ci=>HX(H[ci])?'':`<td${ci===I.s?' class="stc"':''}>${ci===0&&(rSub||rQ||rAlgOnly)?(rPage*PER+vj+1):cell(x,ci)}</td>`+(ci===I.s&&!g?`<td class="subt">${(()=>{const k=subOf(x),b=BR.find(b=>b.lb.toLowerCase()===k);return b?`<span class="tg sk">${esc(b.lb)}</span>`:'<span class="tg no">?</span>'})()}</td>`:'')).join('')}${rEdit?`<td class="aks">${alCell(x,g)}<button class="rdel" title="Hapus orang ini dari data rinci">Hapus</button></td>`:''}</tr>`).join('')}</table></div>`}
@@ -1332,6 +1340,52 @@ function _rRender(){SEL=null;const bs=blocks(),d=RD[rSel],h=hitung(rSel);
 const d_sh=()=>RD[rSel].sh,d_gh=()=>RD[rSel].gh;
 const rG=()=>rTab==='guru'?1:0,rArr=()=>rG()?RD[rSel].gx:RD[rSel].sx;
 function rChange(){saveRD();syncPM(rSel);rRender()}
+/* STATUS Izin / Sakit / Alpa = absen hari tab yang dipilih saja (daftar nama tetap Aktif) */
+document.addEventListener('change',e=>{const sel=e.target;if(!sel.classList||!sel.classList.contains('rst')||!sel.closest('#rbody'))return;const tr=sel.closest('tr[data-i]');if(!tr)return;
+  const d=RD[rSel],g=rG(),I=IX(d,g),x=rArr()[+tr.dataset.i],k=absKey(d,g,x),v=sel.value,si=hariAbs();
+  if(ABSV.has(v)){e.stopImmediatePropagation();if(!si){toast('Pilih dulu tab hari (Senin–Jumat) di Data PM Mingguan');rRender();return}
+    const m=absMap(rSel,si);m[k]=v;if(stOf(x[I.s])!=='Aktif')x[I.s]='AKTIF';absSimpan(rSel,si,m);logA('Absen '+sheetName(si),String(x[I.n]||''),v);saveRD();syncPM(rSel,true);clearCache();render();queue();rRender();toast(`${x[I.n]}: ${v} — hanya ${sheetName(si)}`);return}
+  if(si){const m=absMap(rSel,si);if(k in m){delete m[k];absSimpan(rSel,si,m);if(v==='Aktif'&&stOf(x[I.s])==='Aktif'){e.stopImmediatePropagation();saveRD();clearCache();render();queue();rRender();toast(`${x[I.n]}: hadir kembali — ${sheetName(si)}`);return}}}},true);
+
+/* ===== ABSEN HARIAN: tandai siapa yang tidak makan hari itu; daftar nama tetap utuh ===== */
+const absTgl=si=>iso(dOf(si-1));
+function absKey(d,g,x){const H=g?d.gh:d.sh,ni=H.findIndex(h=>/^nik/i.test(String(h))),I=IX(d,g);const nik=ni>=0?String(x[ni]||'').trim():'';return (g?'G:':'S:')+(nik&&nik.length>=8?nik:String(x[I.n]||'').trim().toUpperCase())}
+function absMap(nm,si){const A=(RD._abs||{})[absTgl(si)],v=A&&A[nm];if(!v)return {};if(Array.isArray(v)){const o={};v.forEach(k=>o[k]='Absen');return o}return v}
+function absList(nm,si){return new Set(Object.keys(absMap(nm,si)))}
+function absSimpan(nm,si,map){const t=absTgl(si);RD._abs=RD._abs||{};RD._abs[t]=RD._abs[t]||{};if(Object.keys(map).length)RD._abs[t][nm]=map;else delete RD._abs[t][nm];for(const k of Object.keys(RD._abs))if(k<iso(dOf(-35)))delete RD._abs[k];absTerap(nm,si)}
+const hariAbs=()=>cur>0?cur:(hariIni()||0);
+/* hitung jumlah yang tidak hadir per baris tabel PM, lalu simpan angkanya (tanpa nama) di hari itu */
+function absTerap(nm,si){const b=blocks().find(x=>x.nm===nm),d=RD[nm];if(!b||!d)return;const set=absList(nm,si),ov=st.ov[si]=st.ov[si]||{};const c={};
+  for(const rw of b.rows)c[rw.lb.toLowerCase()]=0;
+  for(const g of [0,1]){const I=IX(d,g);for(const x of (g?d.gx:d.sx)||[]){if(stOf(x[I.s])!=='Aktif')continue;if(!set.has(absKey(d,g,x)))continue;const k=grpOf(x[I.k],g,b.rows);if(k in c)c[k]++}}
+  for(const rw of b.rows){const n=c[rw.lb.toLowerCase()]||0;if(n)ov['ABS'+rw.r]=n;else delete ov['ABS'+rw.r]}}
+function absenDlg(){if(!isAdmin()){toast('Masuk admin dulu');return}const nm=rSel,d=RD[nm];if(!d)return toast('Pilih sekolah/pos yang sudah punya data rinci');
+  let si=cur>0?cur:(hariIni()||1);document.querySelectorAll('#abdlg').forEach(x=>x.remove());const m=document.createElement('div');m.id='abdlg';m.className='mdl';document.body.appendChild(m);
+  let set=absList(nm,si),q='';
+  const draw=()=>{const b=blocks().find(x=>x.nm===nm);const rowsG=[];for(const g of [0,1]){const I=IX(d,g);for(const x of (g?d.gx:d.sx)||[]){if(stOf(x[I.s])!=='Aktif')continue;const k=grpOf(x[I.k],g,b?b.rows:[]);rowsG.push({key:absKey(d,g,x),nama:String(x[I.n]||''),kel:(b&&b.rows.find(r=>r.lb.toLowerCase()===k)||{lb:g?'Guru':String(x[I.k]||'?')}).lb})}}
+    const by={};for(const r of rowsG)(by[r.kel]=by[r.kel]||[]).push(r);const Q=q.toUpperCase();
+    m.innerHTML=`<div style="width:min(720px,95vw);max-height:92vh;display:flex;flex-direction:column"><h3>📋 Absen harian — ${esc(nm)}</h3>
+     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><select id="abHari">${[1,2,3,4,5].map(i=>`<option value="${i}"${i===si?' selected':''}>${esc(sheetName(i))}</option>`).join('')}</select>
+     <input id="abQ" placeholder="Cari nama…" value="${esc(q)}" style="flex:1;min-width:160px"><b style="color:#C0392B">${set.size} tidak hadir</b></div>
+     <p style="margin:0 0 8px;font-size:12.5px">Hilangkan centang untuk yang <b>tidak hadir / tidak makan</b> di hari itu. Daftar nama di Data Rinci <b>tidak berubah</b>, dan hari lain tidak terpengaruh.</p>
+     <div style="overflow:auto;flex:1;border:1px solid #dde3ea;border-radius:8px;padding:6px 10px">${Object.keys(by).map(k=>{const L=by[k].filter(r=>!Q||r.nama.toUpperCase().includes(Q));if(!L.length)return '';const off=by[k].filter(r=>set.has(r.key)).length;
+       return `<div style="margin:6px 0"><div style="font-weight:700;display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:3px 0"><span>${esc(k)} · hadir ${by[k].length-off} dari ${by[k].length}</span><span><button type="button" class="fbtn" data-all="${esc(k)}" data-v="1">Semua hadir</button></span></div>
+       ${L.map(r=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 2px;${set.has(r.key)?'color:#C0392B;text-decoration:line-through':''}"><input type="checkbox" data-k="${esc(r.key)}"${set.has(r.key)?'':' checked'}> ${esc(r.nama)}</label>`).join('')}</div>`}).join('')}</div>
+     <div class="mb" style="margin-top:10px"><button type="button" id="abX">Batal</button><button type="button" class="ok" id="abOk">Simpan absen</button></div></div>`;
+    $('abHari').onchange=e=>{si=+e.target.value;set=absList(nm,si);draw()};
+    $('abQ').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;draw();const i=$('abQ');i.focus();i.setSelectionRange(p,p)};
+    m.querySelectorAll('input[data-k]').forEach(c=>c.onchange=()=>{c.checked?set.delete(c.dataset.k):set.add(c.dataset.k);draw()});
+    m.querySelectorAll('[data-all]').forEach(bt=>bt.onclick=()=>{by[bt.dataset.all].forEach(r=>set.delete(r.key));draw()});
+    $('abX').onclick=()=>m.remove();
+    $('abOk').onclick=()=>{const old=absMap(nm,si),map={};set.forEach(k=>map[k]=old[k]||'Alpa');absSimpan(nm,si,map);try{(RD._log=RD._log||[]).unshift({t:new Date().toISOString(),sek:nm,aksi:'Absen '+sheetName(si),nama:set.size+' tidak hadir',alasan:''})}catch(e){}
+      saveRD();clearCache();render();queue();try{rRender()}catch(e){}m.remove();toast(`Absen ${sheetName(si)} · ${nm}: ${set.size} tidak hadir`)}};
+  draw()}
+
+/* Data Rinci cepat: sel berubah jadi kotak isian hanya saat diklik/difokus (bukan ribuan kotak sekaligus) */
+function einBuka(sp){if(!sp||!sp.classList||!sp.classList.contains('ein'))return null;const i=document.createElement('input');i.dataset.c=sp.dataset.c;i.value=sp.dataset.v||'';i.size=+sp.dataset.sz||10;sp.replaceWith(i);i.focus();try{i.select()}catch(e){}return i}
+$('rbody').addEventListener('click',e=>{if(!rEdit)return;const sp=e.target.closest&&e.target.closest('.ein');if(sp)einBuka(sp)});
+$('rbody').addEventListener('focusin',e=>{if(rEdit&&e.target.classList&&e.target.classList.contains('ein'))einBuka(e.target)});
+
 $('rbody').addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(s){CHK.clear();rSub='';rSel=s.dataset.s;rK='';rQ='';rPage=0;rRender();return}
   const t=e.target.closest('[data-t]');if(t){CHK.clear();rTab=t.dataset.t;rK='';rPage=0;rRender();return}
   const pg=e.target.closest('[data-p]');if(pg){rPage=+pg.dataset.p;rRender();$('rbody').querySelector('.rmain').scrollTop=0;return}
@@ -1578,25 +1632,46 @@ function rinciBook(){const wb=XLSX.utils.book_new();let i=0;
   for(const b of blocks()){const nm=b.nm,d=RD[nm];if(!d)continue;i++;let w;try{w=katOfName(nm)==='B3'?b3Book(nm,d):tplBook(nm,'2',true)}catch(e){continue}
     for(const sn of w.SheetNames){const t=(String(i).padStart(2,'0')+' '+nm+' '+({A_PESERTA:'Siswa',B_GURU_TENDIK:'Guru'}[sn]||sn.slice(0,8))).replace(/[\\/?*\[\]:]/g,'').slice(0,31);let nmS=t,k=2;while(wb.SheetNames.includes(nmS))nmS=t.slice(0,28)+'~'+k++;XLSX.utils.book_append_sheet(wb,w.Sheets[sn],nmS)}}
   return wb}
+
+/* Daftar absen + riwayat perubahan seminggu, untuk audit */
+function absenBook(){const wb=XLSX.utils.book_new(),bd={style:'thin',color:{rgb:'999999'}},B={top:bd,bottom:bd,left:bd,right:bd};
+  const sty=(ws,nCol,nRow)=>{for(let r=0;r<nRow;r++)for(let c=0;c<nCol;c++){const a=XLSX.utils.encode_cell({r,c});if(!ws[a])ws[a]={t:'s',v:''};ws[a].s={border:B,font:r===3?{bold:true,color:{rgb:'FFFFFF'}}:r<2?{bold:true,sz:r?10:12}:{},fill:r===3?{fgColor:{rgb:'1F4E79'}}:undefined,alignment:{vertical:'center',wrapText:r===3}}}};
+  const head=(t)=>[[t],[SPPG+' · Periode '+rgTxt(st.senin)],[]];
+  const R=[],D=[];
+  for(let si=1;si<=5;si++){const tg=absTgl(si),A=(RD._abs||{})[tg]||{};
+    for(const b of blocks()){const nm=b.nm,d=RD[nm];const m=absMap(nm,si);const ks=Object.keys(m);if(!ks.length)continue;const cnt={Izin:0,Sakit:0,Alpa:0,Absen:0};
+      const idx={};if(d)for(const g of[0,1]){const I=IX(d,g),H=g?d.gh:d.sh,ni=H.findIndex(h=>/^nik/i.test(String(h)));for(const x of(g?d.gx:d.sx)||[])idx[absKey(d,g,x)]={nama:x[I.n],kel:g?'Guru':x[I.k],nik:ni>=0?x[ni]:''}}
+      for(const k of ks){const v=m[k]||'Absen';cnt[v]=(cnt[v]||0)+1;const p=idx[k]||{nama:k.slice(2),kel:'',nik:''};D.push([tg,HARI[si-1],nm,katOfName(nm)||'',String(p.kel||''),String(p.nama||''),String(p.nik||''),v])}
+      R.push([tg,HARI[si-1],nm,cnt.Izin,cnt.Sakit,cnt.Alpa+cnt.Absen,ks.length])}}
+  const w1=XLSX.utils.aoa_to_sheet([...head('REKAP ABSEN HARIAN PENERIMA MANFAAT'),['TANGGAL','HARI','SEKOLAH / POS','IZIN','SAKIT','ALPA','TOTAL TIDAK HADIR'],...(R.length?R:[['—','','Tidak ada yang absen minggu ini','','','','']])]);
+  w1['!cols']=[{wch:12},{wch:9},{wch:30},{wch:7},{wch:7},{wch:7},{wch:12}];sty(w1,7,4+Math.max(1,R.length));XLSX.utils.book_append_sheet(wb,w1,'Rekap per hari');
+  const w2=XLSX.utils.aoa_to_sheet([...head('DAFTAR NAMA TIDAK HADIR (ABSEN)'),['TANGGAL','HARI','SEKOLAH / POS','KATEGORI','KELAS / KELOMPOK','NAMA','NIK','KETERANGAN'],...(D.length?D:[['—','','Tidak ada','','','','','']])]);
+  w2['!cols']=[{wch:12},{wch:9},{wch:28},{wch:9},{wch:14},{wch:30},{wch:19},{wch:11}];sty(w2,8,4+Math.max(1,D.length));XLSX.utils.book_append_sheet(wb,w2,'Daftar nama absen');
+  const a0=iso(dOf(0)),a1=iso(dOf(6));const L=(RD._log||[]).filter(l=>{const t=String(l.t||'').slice(0,10);return t>=a0&&t<=a1}).slice().reverse();
+  const w3=XLSX.utils.aoa_to_sheet([...head('RIWAYAT PERUBAHAN DATA (LOG AKTIVITAS)'),['WAKTU','SEKOLAH / POS','AKSI','NAMA','KETERANGAN'],...(L.length?L.map(l=>[new Date(l.t).toLocaleString('id-ID'),l.sek||'',l.aksi||'',l.nama||'',l.alasan||'']):[['—','','Tidak ada perubahan','','']])]);
+  w3['!cols']=[{wch:20},{wch:28},{wch:28},{wch:30},{wch:40}];sty(w3,5,4+Math.max(1,L.length));XLSX.utils.book_append_sheet(wb,w3,'Riwayat perubahan');
+  return wb}
 function mingguDlg(){if(!isAdmin()){toast('Masuk admin dulu');$('admin').click();return}
   document.querySelectorAll('#mgdlg').forEach(x=>x.remove());const m=document.createElement('div');m.id='mgdlg';m.className='mdl';const per=rgTxt(st.senin);
   m.innerHTML=`<div style="width:min(560px,94vw)"><h3>🗂 Rekap mingguan ke Google Drive</h3><p>Periode <b>${esc(per)}</b>. File disimpan di subfolder minggu ini di dalam folder di bawah.</p>
   <div class="kf"><label class="w">Link folder Google Drive rekap mingguan<input id="mgFd" placeholder="https://drive.google.com/drive/folders/…"><small id="mgInfo">Bisa diganti kapan saja — link baru dipakai untuk rekap berikutnya.</small></label>
   <label class="w" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="mgPdf" checked style="width:auto"> Data PM mingguan — PDF (Senin–Jumat, berisi paket data)</label>
   <label class="w" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="mgXls" checked style="width:auto"> Data PM mingguan — Excel</label>
-  <label class="w" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="mgRin" checked style="width:auto"> Data rinci semua sekolah/pos — Excel (format template, berisi NIK)</label></div>
+  <label class="w" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="mgRin" checked style="width:auto"> Data rinci semua sekolah/pos — Excel (format template, berisi NIK)</label>
+  <label class="w" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="mgAbs" checked style="width:auto"> Daftar absen & riwayat perubahan — Excel (untuk audit)</label></div>
   <p style="font-size:12px;color:#9C5700;background:#FFF4D6;border:1px solid #F0C36D;border-radius:6px;padding:6px 8px">Data rinci berisi nama & NIK. Pastikan folder Drive ini <b>tidak dibagikan</b> ke orang yang tidak berhak.</p>
   <div class="mb"><button type="button" id="mgX">Batal</button><button type="button" class="ok" id="mgGo">Simpan rekap ke Drive</button></div></div>`;
   document.body.appendChild(m);$('mgX').onclick=()=>m.remove();
   apiPost({act:'getDrive',kunci:'MINGGUAN'}).then(j=>{if(j.link)$('mgFd').value=j.link}).catch(()=>{});
-  $('mgGo').onclick=()=>{const fd=$('mgFd').value.trim(),pdf=$('mgPdf').checked,xls=$('mgXls').checked,rin=$('mgRin').checked;
-    if(!/[-\w]{25,}/.test(fd)){$('mgFd').focus();return toast('Tempel link folder Google Drive yang benar')}if(!pdf&&!xls&&!rin)return toast('Pilih minimal satu file');
+  $('mgGo').onclick=()=>{const fd=$('mgFd').value.trim(),pdf=$('mgPdf').checked,xls=$('mgXls').checked,rin=$('mgRin').checked,abs=$('mgAbs').checked;
+    if(!/[-\w]{25,}/.test(fd)){$('mgFd').focus();return toast('Tempel link folder Google Drive yang benar')}if(!pdf&&!xls&&!rin&&!abs)return toast('Pilih minimal satu file');
     m.remove();busy('Menyimpan rekap mingguan…',()=>tanpaTanda(async()=>{const sv=await apiPost({act:'setDrive',kunci:'MINGGUAN',link:fd});
       const sub=per,tg=(()=>{const t=new Date();return iso(t)+'_jam_'+String(t.getHours()).padStart(2,'0')+'.'+String(t.getMinutes()).padStart(2,'0')})(),hasil=[];const tag=safeN(per);
       const kirim=async(name,blob,mime)=>{const j=await apiPost({act:'arsipFile',kunci:'MINGGUAN',sub,name,mime,data:await keB64(blob)});hasil.push(j)};
       if(pdf){toast('1/3 Membuat PDF mingguan…');const f=await tangkapFile(pmPDFMinggu);if(f)await kirim(`Data_PM_MINGGUAN_${tag}_rekap_${tg}.pdf`,f.b,'application/pdf')}
       if(xls){toast('2/3 Membuat Excel Data PM…');const f=await tangkapFile(pmXLSX);if(f)await kirim(`Data_PM_MINGGUAN_${tag}_rekap_${tg}.xlsx`,f.b,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
       if(rin){toast('3/3 Membuat Excel Data Rinci…');await ensureRD();const wb=rinciBook();if(wb.SheetNames.length)await kirim(`Data_Rinci_MINGGUAN_${tag}_rekap_${tg}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+      if(abs){toast('Membuat daftar absen…');await ensureRD();await kirim(`Daftar_Absen_MINGGUAN_${tag}_rekap_${tg}.xlsx`,new Blob([XLSX.write(absenBook(),{bookType:'xlsx',type:'array'})]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
       const lama=hasil.reduce((a,j)=>a+(j.arsip||0),0);toast(`Rekap tersimpan di Drive › ${(sv.nama?sv.nama+' › ':'')+sub} (${hasil.length} file${lama?', '+lama+' versi lama diberi label ARSIP':''})`)}))}}
 
 
