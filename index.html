@@ -1492,11 +1492,15 @@ function dlMenu(btn,items){document.querySelectorAll('.dlm').forEach(x=>x.remove
   m.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;m.remove();items[+b.dataset.k][2]()};
   setTimeout(()=>document.addEventListener('click',function h(e){if(!m.contains(e.target)){m.remove();document.removeEventListener('click',h)}}),0)}
 /* tangkap tampilan persis seperti di aplikasi */
+
+/* perkecil gambar sebelum masuk PDF: lebar maks, latar putih, JPEG */
+function kecilkan(cv,maxW){const k=Math.min(1,maxW/cv.width),c=document.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}
+function kecilkanSrc(src,maxW){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);ok(kecilkan(c,maxW))};im.onerror=no;im.src=src})}
 async function snapClone(srcEl,id,title,sub,width){await needH2C();const w=document.createElement('div');w.className='exp-wrap';w.style.cssText=`position:absolute;left:-30000px;top:0;width:${width}px;background:#fff;padding:18px 20px;z-index:-1`;
   w.innerHTML=`<div class="exp-h"><b>${esc(title)}</b><span>${esc(sub)}</span></div>`;const host=document.createElement('div');if(id)host.id=id;host.className='exp-host';for(const[k,v]of[['position','static'],['inset','auto'],['top','auto'],['left','auto'],['right','auto'],['bottom','auto'],['height','auto'],['max-height','none'],['overflow','visible'],['display','block'],['padding','0'],['z-index','auto']])host.style.setProperty(k,v,'important');const c=srcEl.cloneNode(true);c.removeAttribute('id');host.appendChild(c);w.appendChild(host);document.body.appendChild(w);
   try{await new Promise(r=>setTimeout(r,60));return await html2canvas(w,{scale:2,backgroundColor:'#ffffff',logging:false,windowWidth:width+60})}finally{w.remove()}}
 function pages(cv){const pw=281,ph=190,sl=Math.floor(cv.width*ph/pw),out=[];for(let y=0;y<cv.height;y+=sl){const h=Math.min(sl,cv.height-y),p=document.createElement('canvas');p.width=cv.width;p.height=h;const g=p.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,p.width,h);g.drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);out.push(p)}return out}
-async function toPDF(cv,fn){const J=await needPDF();const d=new J({orientation:'landscape',unit:'mm',format:'a4'});pages(cv).forEach((p,i)=>{if(i)d.addPage();d.addImage(p.toDataURL('image/jpeg',.92),'JPEG',8,8,281,281*p.height/p.width);d.setFontSize(7);d.setTextColor(150);d.text('Hal. '+(i+1),289,205,{align:'right'})});await saveFile(fn,d.output('blob'))}
+async function toPDF(cv,fn){const J=await needPDF();const d=new J({orientation:'landscape',unit:'mm',format:'a4',compress:true});pages(cv).forEach((p,i)=>{if(i)d.addPage();d.addImage(p.toDataURL('image/jpeg',.92),'JPEG',8,8,281,281*p.height/p.width);d.setFontSize(7);d.setTextColor(150);d.text('Hal. '+(i+1),289,205,{align:'right'})});await saveFile(fn,d.output('blob'))}
 async function toDOCX(cv,fn){const Z=await needZip();const pg=pages(cv);const zw=new Z.ZipWriter(new Z.BlobWriter('application/vnd.openxmlformats-officedocument.wordprocessingml.document'));const add=(n,t)=>zw.add(n,new Z.TextReader(t));
   const W=15704,emuW=Math.round(W/1440*914400);let body='',rels='';
   for(let i=0;i<pg.length;i++){const p=pg[i],h=Math.round(emuW*p.height/p.width),b=await new Promise(r=>p.toBlob(r,'image/png'));await zw.add(`word/media/p${i+1}.png`,new Z.BlobReader(b));rels+=`<Relationship Id="r${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/p${i+1}.png"/>`;
@@ -1525,9 +1529,9 @@ async function pmPDF(fn,D){if(!D)await ensureRD();const J=await needPDF(true);co
     if(td.querySelector('.sn')){const sn=td.querySelector('.sn');td.dataset.t=sn.querySelector('b').textContent+[...sn.querySelectorAll('.snx')].map(z=>'\n'+z.textContent).join('');td.textContent=td.dataset.t}if(td.querySelector('.k2h'))td.textContent='Data Rinci / Surat Libur'});
   host.appendChild(c);document.body.appendChild(host);
   const prev=rkS;rkS=cur;let rk=null;try{rkRender();rk=$('rkBody').querySelector('.rkw')}catch(e){}rkS=prev;
-  try{const d=D||new J({orientation:'landscape',unit:'mm',format:'a4'});if(D&&D._mpmN++)d.addPage();const FN=await addCarlito(d);d.setFont(FN,'bold');d.setFontSize(12);d.text('DATA PM MINGGUAN — '+SPPG,8,10);d.setFont(FN,'normal');d.setFontSize(7.5);d.setTextColor(110);d.text(`Periode ${rgTxt(st.senin)} · ${sheetName(cur)} · dicetak ${new Date().toLocaleString('id-ID')}`,8,14);d.setTextColor(0);
+  try{const d=D||new J({orientation:'landscape',unit:'mm',format:'a4',compress:true});if(D&&D._mpmN++)d.addPage();const FN=await addCarlito(d);d.setFont(FN,'bold');d.setFontSize(12);d.text('DATA PM MINGGUAN — '+SPPG,8,10);d.setFont(FN,'normal');d.setFontSize(7.5);d.setTextColor(110);d.text(`Periode ${rgTxt(st.senin)} · ${sheetName(cur)} · dicetak ${new Date().toLocaleString('id-ID')}`,8,14);d.setTextColor(0);
     const K=(297-8-110)/1250*2.835*1.1;const base={font:FN,fontSize:5.8,cellPadding:{top:.35,bottom:.35,left:.8,right:.8},lineColor:[201,206,214],lineWidth:.15,valign:'middle',halign:'center',textColor:[31,41,55],overflow:'linebreak'};
-    let ry=17;const hasRk=!!rk;if(rk){try{const cv=await snapClone(rk,'rekap','','',420);const ih=99*cv.height/cv.width;d.addImage(cv.toDataURL('image/png'),'PNG',190,ry-6,99,ih);d._rkPg=d.internal.getNumberOfPages();d._rkY=ry-6+ih;rk=null}catch(e){console.warn(e)}}if(rk){const sub=[...rk.querySelectorAll('table')];const heads=[...rk.querySelectorAll('.sh')].map(x=>x.textContent.trim());
+    let ry=17;const hasRk=!!rk;if(rk){try{const cv=await snapClone(rk,'rekap','','',420);const ih=99*cv.height/cv.width;d.addImage(kecilkan(cv,900),'JPEG',190,ry-6,99,ih,undefined,'FAST');d._rkPg=d.internal.getNumberOfPages();d._rkY=ry-6+ih;rk=null}catch(e){console.warn(e)}}if(rk){const sub=[...rk.querySelectorAll('table')];const heads=[...rk.querySelectorAll('.sh')].map(x=>x.textContent.trim());
       sub.forEach((tb,i)=>{d.setFont('helvetica','bold');d.setFontSize(7);d.text(heads[i]||'',214,ry+2.5);d.autoTable({html:tb,useCss:true,startY:ry+4,margin:{left:214,right:8},theme:'grid',styles:{...base,fontSize:6},didParseCell:h=>{if(h.column.index===0)h.cell.styles.halign='left'}});ry=d.lastAutoTable.finalY+4})}
     const avail=297-8-(hasRk?110:8);const hr=c.querySelector('tr.rh');const hcs=hr?[...hr.cells].filter(td=>getComputedStyle(td).display!=='none'):[];const WS=[];hcs.forEach(td=>{const n=td.colSpan||1,w=td.getBoundingClientRect().width/n;for(let k=0;k<n;k++)WS.push(w)});const tw=WS.reduce((a,b)=>a+b,0)||1;const colS={};WS.forEach((w,i)=>colS[i]={cellWidth:avail*w/tw});
     d.autoTable({html:c,useCss:true,startY:17,margin:{left:8,right:hasRk?110:8,top:8,bottom:10},theme:'grid',styles:base,columnStyles:colS,rowPageBreak:'avoid',
@@ -1545,9 +1549,47 @@ function paketHari(si){const sh=M.sheets[0];const po=r=>{const m=sh.merges.find(
       nonaktif:!!(st.na||{})[b.nm],libur:si>0&&kel.every(k=>!k.masuk),total:tot,kecil:kel.filter(k=>k.porsi==='kecil').reduce((a,k)=>a+k.jumlah,0),besar:kel.filter(k=>k.porsi==='besar').reduce((a,k)=>a+k.jumlah,0),kelompok:kel}});
   return {tanggal:dt?iso(dt):null,hari:si>0?HARI[si-1]:'DATA BASE',label:sheetName(si),sekolah:sek,total:sek.reduce((a,x)=>a+x.total,0),kecil:sek.reduce((a,x)=>a+x.kecil,0),besar:sek.reduce((a,x)=>a+x.besar,0)}}
 function paketMPM(sis){clearCache();return {format:'MPM-KESAMBI',versi:1,sppg:SPPG,id_sppg:'L2XASFSF',minggu:st.senin,periode:rgTxt(st.senin),jenis:sis.length>1?'mingguan':'harian',dibuat:new Date().toISOString(),hari:sis.map(paketHari)}}
-function mpmStamp(d,sis){const j=JSON.stringify(paketMPM(sis));const b64=btoa(unescape(encodeURIComponent(j)));
-  d.setProperties({title:'Data PM — '+SPPG,subject:'MPMDATA:'+b64+':MPMEND',author:SPPG,keywords:'MPM-KESAMBI',creator:'Aplikasi MPM Kesambi'})}
-async function pmPDFMinggu(){await ensureRD();const c0=cur;const J=await needPDF(true);const d=new J({orientation:'landscape',unit:'mm',format:'a4'});d._mpmN=0;
+/* ===== PAKET DATA MPM v2 (claude/standar-paket-mpm-v2.md) — tanpa data pribadi ===== */
+const UMUR_KEYS=['0-5bl','6-11bl','1-3th','4-6th','7-9th','10-12th','13-15th','16-18th','19-29th','30-49th','50-64th','65+th'];
+function tglLahir(v){v=fmtTgl(v);const m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)return null;const d=new Date(+m[3],+m[2]-1,+m[1]);return isNaN(d)?null:d}
+function umurKey(lahir,pada){if(!lahir||!pada)return '?';let bl=(pada.getFullYear()-lahir.getFullYear())*12+(pada.getMonth()-lahir.getMonth());if(pada.getDate()<lahir.getDate())bl--;if(bl<0)return '?';
+  if(bl<6)return '0-5bl';if(bl<12)return '6-11bl';const th=Math.floor(bl/12);if(th<=3)return '1-3th';if(th<=6)return '4-6th';if(th<=9)return '7-9th';if(th<=12)return '10-12th';if(th<=15)return '13-15th';if(th<=18)return '16-18th';if(th<=29)return '19-29th';if(th<=49)return '30-49th';if(th<=64)return '50-64th';return '65+th'}
+function hpNorm(v){v=String(v||'').replace(/[^\d+]/g,'');if(!v)return '';if(v.startsWith('+62'))v='0'+v.slice(3);else if(v.startsWith('62'))v='0'+v.slice(2);else if(v.startsWith('8'))v='0'+v;return /^08\d{7,12}$/.test(v)?v:''}
+function namaBersih(v){v=String(v??'').trim();if(!v||v==='-')return '';if(/https?:|www\.|maps\.|goo\.gl/i.test(v))return '';if(/^-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(v))return '';if(/^\+?\d[\d\s-]{6,}$/.test(v))return '';return v}
+function kodeSek(nm,npsn,kat){if(/^\d{8}$/.test(String(npsn||'')))return String(npsn);return (kat||'LAIN')+'-'+String(nm||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')}
+function sebaranKel(nm,b,si,dt){/* jk & umur per baris kelompok dari data rinci (yang aktif & hadir hari itu) */
+  const d=(typeof RD!=='undefined'&&RD)?RD[nm]:null,out={},alg={};for(const rw of b.rows)out[rw.lb.toLowerCase()]={n:0,jk:{},umur:{}};if(!d)return {out,alg:[]};
+  const absen=si>0?absList(nm,si):new Set();
+  for(const g of [0,1]){const I=IX(d,g),H=g?d.gh:d.sh;if(!H)continue;const it=H.findIndex(h=>/^tanggal lahir/i.test(String(h))),ia=typeof iA==='function'?iA(d,g):-1;
+    for(const x of (g?d.gx:d.sx)||[]){if(stOf(x[I.s])!=='Aktif')continue;if(absen.has(absKey(d,g,x)))continue;const o=out[grpOf(x[I.k],g,b.rows)];if(!o)continue;o.n++;
+      const jk=/^l/i.test(String(x[I.jk]||''))?'L':/^p/i.test(String(x[I.jk]||''))?'P':'?';o.jk[jk]=(o.jk[jk]||0)+1;
+      const u=umurKey(it>=0?tglLahir(x[it]):null,dt);o.umur[u]=(o.umur[u]||0)+1;
+      if(ia>=0){const al=String(x[ia]||'').trim();if(al&&!/^(-|tidak|tidak ada|tdk|no|none)$/i.test(al))for(const t of al.split(/[,;\/]+|\bdan\b/i).map(t=>t.trim().toLowerCase()).filter(Boolean))alg[t]=(alg[t]||0)+1}}}
+  return {out,alg:Object.entries(alg).map(([jenis,jumlah])=>({jenis,jumlah}))}}
+function pasSebaran(src,keys,n,jml){/* jumlah sebaran selalu = jumlah kelompok: kurang → '?', lebih → diperkecil proporsional */
+  const o={};if(n<=jml){for(const k of keys)if(src[k])o[k]=src[k];if(jml>n)o['?']=(o['?']||0)+(jml-n);return o}
+  if(!jml||!n)return o;const r=keys.filter(k=>src[k]).map(k=>{const x=src[k]*jml/n;return {k,v:Math.floor(x),f:x-Math.floor(x)}});let sisa=jml-r.reduce((a,x)=>a+x.v,0);r.sort((a,b)=>b.f-a.f).forEach(x=>{if(sisa>0){x.v++;sisa--}});
+  for(const k of keys){const x=r.find(y=>y.k===k);if(x&&x.v)o[k]=x.v}return o}
+function paketHari2(si){const sh=M.sheets[0];const po=r=>{const m=sh.merges.find(x=>x[1]===8&&x[3]===8&&r>=x[0]&&r<=x[2]);return String(sh.cells['H'+(m?m[0]:r)]?.v||'').trim().toLowerCase()==='kecil'?'kecil':'besar'};
+  const dt=si>0?dOf(si-1):new Date();const cl=v=>{v=String(v??'').trim();return v&&v!=='-'?v:''};
+  const sek=blocks().map(b=>{const x=SINFO[b.nm]||{},pf=(typeof RD!=='undefined'&&RD&&RD[b.nm]&&RD[b.nm].prof)||{},kat=katOfName(b.nm)||'LAIN',npsn=/^\d{8}$/.test(cl(x.npsn))?cl(x.npsn):'';
+    const S=sebaranKel(b.nm,b,si,dt),o=si>0?(st.ov[si]||{}):{};
+    const kel=b.rows.map(rw=>{const k=S.out[rw.lb.toLowerCase()]||{n:0,jk:{},umur:{}},jml=num(val(si,'F'+rw.r)),man=si>0?('MAN'+rw.r) in o:(st.man&&st.man[rw.r]!=null),rc=si>0?rinciHari(si,rw.r):rinciN(rw.r);
+      const e={nama:rw.lb,porsi:po(rw.r),masuk:si>0?raw(si,'E'+rw.r)!==false:true,jumlah:jml,dasar:num(val(0,'F'+rw.r)),sumber:man?'manual':'rinci'};if(man)e.rinci=rc;
+      e.jk=pasSebaran(k.jk,['L','P','?'],k.n,jml);e.umur=pasSebaran(k.umur,[...UMUR_KEYS,'?'],k.n,jml);
+      if(/bumil|hamil/i.test(rw.lb))e.hamil_trimester={'?':jml};if(/busui|menyusui/i.test(rw.lb))e.menyusui={'?':jml};
+      if(!e.masuk){e.jk={};e.umur={}}return e});
+    const tot=kel.reduce((a,k)=>a+k.jumlah,0);
+    return {kode:kodeSek(b.nm,npsn,kat),nama:b.nm,kategori:kat,npsn,alamat:cl(x.al),jam_makan:/^\d{1,2}[:.]\d{2}$/.test(cl(x.jam))?cl(x.jam).replace('.',':').padStart(5,'0'):'',
+      kontak:{pic:namaBersih(pf.pic)||namaBersih(x.pic),hp_pic:hpNorm(pf.wapic)||hpNorm(x.hp),kepsek:namaBersih(pf.ks)},
+      libur:si>0&&kel.every(k=>!k.masuk),nonaktif:!!(st.na||{})[b.nm],total:tot,kecil:kel.filter(k=>k.porsi==='kecil').reduce((a,k)=>a+k.jumlah,0),besar:kel.filter(k=>k.porsi==='besar').reduce((a,k)=>a+k.jumlah,0),
+      kelompok:kel,alergi:S.alg}});
+  return {tanggal:si>0?iso(dt):null,hari:si>0?HARI[si-1]:'DATA BASE',label:sheetName(si),total:sek.reduce((a,x)=>a+x.total,0),kecil:sek.reduce((a,x)=>a+x.kecil,0),besar:sek.reduce((a,x)=>a+x.besar,0),sekolah:sek}}
+function paketMPM2(sis,oleh){clearCache();return {format:'MPM-KESAMBI',versi:2,sppg:SPPG,id_sppg:'L2XASFSF',dibuat:new Date().toISOString(),ditarik_oleh:oleh||'',jenis:sis.length>1?'mingguan':'harian',minggu:st.senin,periode:rgTxt(st.senin),sumber:[],data:{hari:sis.map(paketHari2)}}}
+const b64u=s=>btoa(unescape(encodeURIComponent(s)));
+function mpmStamp(d,sis,oleh){oleh=oleh||window._mpmOleh||'';/* v2 di subject (standar baru); v1 tetap disertakan di keywords agar penerima lama tidak putus */
+  d.setProperties({title:'Data PM — '+SPPG,subject:'SPPGDATA:'+b64u(JSON.stringify(paketMPM2(sis,oleh)))+':SPPGEND',author:SPPG,keywords:'MPM-KESAMBI MPMDATA:'+b64u(JSON.stringify(paketMPM(sis)))+':MPMEND',creator:'Aplikasi MPM Kesambi'})}
+async function pmPDFMinggu(){await ensureRD();const c0=cur;const J=await needPDF(true);const d=new J({orientation:'landscape',unit:'mm',format:'a4',compress:true});d._mpmN=0;
   try{for(let si=1;si<=5;si++){cur=si;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}await pmPDF(null,d)}}finally{cur=c0;render()}
   mpmStamp(d,[1,2,3,4,5]);await saveFile(`Data_PM_MINGGUAN_${safeN(rgTxt(st.senin))}.pdf`,d.output('blob'))}
 /* ===== TARIK DATA HARIAN: ttd petugas, PDF, arsip Google Drive, ringkasan WhatsApp ===== */
@@ -1599,14 +1641,14 @@ function tarikDlg(){if(!isAdmin()){toast('Masuk admin dulu untuk menarik data');
     const si=+$('tHari').value,ttd=pad.data();window._tLast={si,nama:p.nama,jab:p.jab,ttd,dl,ar};try{localStorage.setItem('pm-ptg',JSON.stringify({nama:p.nama,jab:p.jab,ttd}))}catch(e){}
     m.remove();busy('Menarik data '+sheetName(si)+'…',()=>tanpaTanda(async()=>{
       if(ar)await apiPost({act:'setDrive',link:fd});
-      const c0=cur,J=await needPDF(true),d=new J({orientation:'landscape',unit:'mm',format:'a4'});d._mpmN=0;
+      const c0=cur,J=await needPDF(true),d=new J({orientation:'landscape',unit:'mm',format:'a4',compress:true});d._mpmN=0;
       toast('1/3 Menyiapkan tabel '+sheetName(si)+'…');try{cur=si;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}toast('2/3 Membuat PDF…');await pmPDF(null,d)}finally{cur=c0;render()}
       let x0=195,y;if(d._rkY&&d._rkY+42<200){d.setPage(d._rkPg);y=d._rkY+8}else{y=(d.lastAutoTable&&d.lastAutoTable.finalY||150)+6;x0=215;if(y>165){d.addPage();y=20}}
       const FN=d.getFontList()['Carlito']?'Carlito':'helvetica';d.setTextColor(0);d.setFont(FN,'normal');d.setFontSize(9);
       d.text('Ditarik pada '+new Date().toLocaleString('id-ID'),x0,y);d.text('Petugas Penanggung Jawab Data,',x0,y+5);
-      try{d.addImage(ttd,'PNG',x0,y+7,55,20)}catch(e){}
+      try{d.addImage(await kecilkanSrc(ttd,360),'JPEG',x0,y+7,55,20,undefined,'FAST')}catch(e){}
       d.setFont(FN,'bold');d.text(p.nama,x0,y+32);d.setFont(FN,'normal');if(p.jab)d.text(p.jab,x0,y+37);
-      mpmStamp(d,[si]);const _t=new Date(),_j=String(_t.getHours()).padStart(2,'0')+'.'+String(_t.getMinutes()).padStart(2,'0');const nm=`Data_PM_${iso(dOf(si-1))}_${HARI[si-1]}_ditarik_${iso(_t)}_jam_${_j}.pdf`;const blob=d.output('blob');
+      mpmStamp(d,[si],p.nama);const _t=new Date(),_j=String(_t.getHours()).padStart(2,'0')+'.'+String(_t.getMinutes()).padStart(2,'0');const nm=`Data_PM_${iso(dOf(si-1))}_${HARI[si-1]}_ditarik_${iso(_t)}_jam_${_j}.pdf`;const blob=d.output('blob');
       if(dl)await saveFile(nm,blob);let AJ=null,AE='';
       if(ar){toast('3/3 Mengunggah ke Google Drive…');try{const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});AJ=await apiPost({act:'arsipPDF',name:nm,data:b64})}catch(e){AE=e.message||String(e)}}
       hasilDlg({si,nm,blob,dl,ar,AJ,AE,teks:ringkasWA(si,p)})}))}}
@@ -1696,7 +1738,7 @@ async function docxHTML(title,sub,html,fn){const Z=await needZip();const zw=new 
   await saveFile(fn,await zw.close())}
 function rkParts(si){const prev=rkS;rkS=si;rkRender();const b=$('rkBody');rkS=prev;return b}
 function sec(el){const box=el.closest('.dt,.card,.rkw,[class^=rk]');const h=box&&box.querySelector('h3,.sh');return h?h.textContent.trim():''}
-async function rkPDF(fn){const J=await needPDF(true);const b=$('rkBody');const d=new J({orientation:'landscape',unit:'mm',format:'a4'});
+async function rkPDF(fn){const J=await needPDF(true);const b=$('rkBody');const d=new J({orientation:'landscape',unit:'mm',format:'a4',compress:true});
   d.setFont('helvetica','bold');d.setFontSize(13);d.text('REKAPITULASI PENERIMA MANFAAT — '+SPPG,10,11);d.setFont('helvetica','normal');d.setFontSize(8);d.setTextColor(110);d.text(`Periode ${rgTxt(st.senin)} · ${sheetName(rkS)} · dicetak ${new Date().toLocaleString('id-ID')}`,10,15.5);d.setTextColor(0);
   const cards=[...b.querySelectorAll('.kc1')].map(k=>[k.querySelector('span')?.textContent.trim()||'',k.querySelector('b')?.textContent.trim()||'',k.querySelector('em')?.textContent.trim()||'']);
   const st_={fontSize:7.5,cellPadding:1.2,lineColor:[201,206,214],lineWidth:.1,valign:'middle',textColor:[31,41,55]};
@@ -1811,7 +1853,6 @@ function jarakDlg(){if(!isAdmin())return toast('Masuk sebagai admin dulu untuk m
   m.innerHTML=`<div style="width:min(520px,94vw);max-height:86vh;overflow:auto"><b style="font-size:15px">📏 Jarak dari SPPG ke sekolah/pos (km)</b><p style="margin:6px 0 10px;color:#5a6b7d">Diisi sekali. Ikut tersimpan di PDF MPM untuk Generator BAST & Log Driver.</p>${blocks().map(b=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">${esc(b.nm)}</span><input data-jr="${esc(b.nm)}" inputmode="decimal" placeholder="km" value="${esc(J[b.nm]??'')}" style="width:90px;padding:5px;border:1px solid #c8d3df;border-radius:6px"></label>`).join('')}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="kb" data-jx>Batal</button><button class="kb" data-js style="font-weight:700">Simpan</button></div></div>`;
   document.body.appendChild(m);m.onclick=e=>{if(e.target===m||e.target.dataset.jx!=null)m.remove();else if(e.target.dataset.js!=null){const o={};m.querySelectorAll('[data-jr]').forEach(i=>{const v=i.value.trim().replace(',','.');if(v&&parseFloat(v)>0)o[i.dataset.jr]=parseFloat(v)});st.jarak=o;queue();m.remove();toast('Jarak tersimpan')}}}
 function dlPM(btn){const fn=x=>`Data_PM_${safeN(rgTxt(st.senin))}_${safeN(sheetName(cur))}.${x}`;dlMenu(btn,[
-  ['📏 Atur jarak sekolah','Khusus admin · km dari SPPG, ikut terbawa di PDF',()=>jarakDlg()],
   ['📄 PDF harian','Tab hari ini · bisa dibaca BAST, Driver, TakarGizi',()=>{if(cur===0)return toast('Pilih dulu tab hari (Senin–Jumat) di bawah');busy('Menyiapkan PDF harian…',()=>tanpaTanda(()=>pmPDF(fn('pdf'))))}],
   ['📚 PDF mingguan','Senin–Jumat dalam satu file · bisa dibaca aplikasi lain',()=>busy('Menyiapkan PDF mingguan (5 hari)…',()=>tanpaTanda(pmPDFMinggu))],
   ['🗂 Rekap mingguan ke Google Drive','Khusus admin · PDF + Excel Data PM & Data rinci ke folder Drive',()=>mingguDlg()],
