@@ -149,6 +149,7 @@ html{color-scheme:light}
 .rpg{margin:6px 0;font-size:12px;color:#555}.rpg button{border:1px solid #c9d4e0;background:#fff;border-radius:4px;margin-left:3px;padding:2px 8px;cursor:pointer;color:#1F2D3D}.rpg button.on{background:#1F4E79;color:#fff}
 #rinci .rdel{color:#C0392B!important;border:1px solid #E6B8B3;background:#fff;border-radius:5px;padding:3px 10px;font:600 12px 'Segoe UI',Arial;cursor:pointer}#rinci .rdel:hover{background:#C0392B;color:#fff!important}
 #rinci .rtbl select.rst{min-width:118px;width:auto}
+.ksx{margin-top:6px;padding:6px 8px;border:1px solid #f2b8b5;background:#fdecea;color:#8a1c14;border-radius:6px;font-size:11px;line-height:1.35;text-align:left;display:flex;flex-direction:column;gap:2px}.ksx em{font-style:normal;font-weight:600}.mnl{color:#c0392b;font-weight:700;font-size:11px}
 .mdl{position:fixed;inset:0;background:rgba(15,35,64,.45);z-index:90;display:flex;align-items:center;justify-content:center;font:13px 'Segoe UI',Arial,sans-serif}.mdl.hide{display:none}
 .mdl>div{background:#fff;color:#1F2D3D;border-radius:10px;padding:18px 20px;width:min(440px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.25)}.mdl>div.wide{width:min(900px,95vw);max-height:85vh;display:flex;flex-direction:column}
 .mdl h3{margin:0 0 8px;font-size:16px;color:#1F4E79}.mdl p{margin:0 0 10px;line-height:1.45;color:#333}
@@ -834,6 +835,7 @@ const cache={};
 function val(si,ref){const k=si+'!'+ref;if(k in cache)return cache[k];cache[k]=0;
   const c=M.sheets[si].cells[ref],o=st.ov[si]||{};let v;
   if(ref==='F3')v=titleCell(si);
+  else if(si===0&&ref[0]==='F'&&st.man&&st.man[ref.slice(1)]!=null)v=st.man[ref.slice(1)];
   else if(ref in o)v=o[ref];
   else if(si>0&&ref[0]==='F'&&isChkRow(si,ref.slice(1))){const on=raw(si,'E'+ref.slice(1));v=on?num(val(0,ref)):0}
   else if(c&&c.f!=null)v=evalF(si,c.f);
@@ -884,14 +886,28 @@ const pcache={};function porsiOf(si,r){const k=si+':'+r;if(k in pcache)return pc
 function chg(si,ref){return 0;const row=ref.replace(/^[A-Z]+/,'');const b=st.bl[row];if(b==null)return 0;const now=num(val(0,'F'+row));return now-b}
 function fmt(v,s){if(typeof v==='boolean')return `<span class="cb${v?' on':''}"></span>`;if(v==null)return'';if(typeof v==='number'){return Number.isInteger(v)?String(v):String(Math.round(v*100)/100)}return esc(v)}
 const LEFT=[0,34];
+/* ---- jumlah manual (sementara) vs data rinci ---- */
+const rinciN=r=>{const o=st.ov[0]||{},k='F'+r;return num(k in o?o[k]:M.sheets[0].cells[k]?.v)};
+const lbRow=r=>String(M.sheets[0].cells['D'+r]?.v||'').trim();
+const nmRow=r=>{const m=M.sheets[0].merges.find(m=>m[1]===3&&r>=m[0]&&r<=m[2]);return m?String(M.sheets[0].cells['C'+m[0]]?.v||'').trim():''};
+function bersihManual(){if(!st.man)return;let ch=0;for(const r in st.man)if(rinciN(r)===st.man[r]){delete st.man[r];ch=1}if(ch){clearCache();render();queue()}}
+let EXP=false;/* true saat ekspor: tanda ✎ & keterangan selisih tidak ikut */
+async function tanpaTanda(f){EXP=true;try{clearCache()}catch(e){}render();try{return await f()}finally{EXP=false;try{clearCache()}catch(e){}render()}}
+function selisihSek(nm){if(!st.man)return [];const b=blocks().find(x=>x.nm===nm);if(!b)return [];return b.rows.filter(rw=>st.man[rw.r]!=null).map(rw=>({lb:rw.lb,man:st.man[rw.r],rc:rinciN(rw.r),d:st.man[rw.r]-rinciN(rw.r)}))}
+function editManual(r){const nm=nmRow(r),lb=lbRow(r),rc=rinciN(r),cur0=st.man&&st.man[r]!=null?st.man[r]:rc;
+  ask({title:'Ubah jumlah PM (sementara)',msg:`<b>${esc(nm)} — ${esc(lb)}</b><br>Menurut data rinci: <b>${rc}</b> orang. Saat ini dipakai: <b>${cur0}</b>.<br>Isi jumlah yang benar. Selisih dengan data rinci akan ditandai sampai data rinci dilengkapi (koordinasikan dengan PIC PM). Kosongkan untuk kembali mengikuti data rinci.`,input:1,min:0,ph:'Contoh: '+(rc+3),ok:'Simpan'}).then(v=>{if(v==null||v===false)return;v=String(v).trim();
+    st.man=st.man||{};if(v===''||+v===rc){delete st.man[r]}else{const n=parseInt(v,10);if(!(n>=0))return toast('Isi angka');st.man[r]=n}
+    try{(RD._log=RD._log||[]).unshift({t:new Date().toISOString(),sek:nm,aksi:'Ubah jumlah manual',nama:lb,alasan:`${cur0} → ${st.man[r]??rc} (data rinci ${rc})`});saveRD()}catch(e){}
+    clearCache();render();queue();toast(st.man[r]!=null?`${lb} ${nm}: ${st.man[r]} (selisih ${st.man[r]-rc>0?'+':''}${st.man[r]-rc} dari data rinci)`:'Kembali mengikuti data rinci')})}
 function cellHtml(ref,v){const col=ref.replace(/\d+/,''),row=ref.replace(/^[A-Z]+/,'');
   if(col==='K'&&+row>5){const sh=M.sheets[cur],m=sh.merges.find(m=>m[1]===3&&m[0]===+row);if(!m)return '';const nm=String(sh.cells['C'+row]?.v||'').trim();
     let lib=false;if(cur>0){lib=true;for(let r=m[0];r<=m[2];r++)if(isChkRow(cur,r)&&raw(cur,'E'+r)){lib=false;break}}
     let sl='<span class="kdash">—</span>';if(lib){const key='LIBUR|'+st.senin+'|'+cur+'|'+nm,has=!!((typeof RD!=='undefined'&&RD._libur&&RD._libur[key])||(st.sur&&st.sur[key]));sl=`<span class="kl1">Libur</span>${has?`<button class="lbv kb kok" title="Lihat surat libur" data-lb="${esc(key)}" data-nm="${esc(nm)}" data-si="${cur}">✓ Lihat surat</button>`:(isAdmin()?`<button class="lbu kb" title="Unggah surat libur" data-lb="${esc(key)}" data-nm="${esc(nm)}" data-si="${cur}">⬆ Unggah</button>`:'<span class="kl0">Surat belum ada</span>')}`}
-    return `<div class="k2"><div class="k2a">${cellHtml('L'+row,'')}</div><div class="k2b">${sl}</div></div>`}
+    const SX=EXP?[]:selisihSek(nm);const sw=SX.length?`<div class="ksx" title="Jumlah diubah manual oleh admin, belum sesuai data rinci"><b>⚠ Selisih data rinci</b>${SX.map(x=>`<span>${esc(x.lb)}: ${x.d>0?'+':''}${x.d} (rinci ${x.rc}, dipakai ${x.man})</span>`).join('')}<em>Segera lengkapi data rinci — koordinasikan dengan PIC PM</em></div>`:'';
+    return `<div class="k2"><div class="k2a">${cellHtml('L'+row,'')}</div><div class="k2b">${sl}</div>${sw}</div>`}
   if(col==='L'&&+row>5){const nm=String(M.sheets[cur].cells['C'+row]?.v||'').trim();if(nm&&M.sheets[cur].merges.some(m=>m[1]===3&&m[0]===+row)){const has=typeof RD!=='undefined'&&RD[nm];return `<button class="lrb${has?' ok':''}" data-rinci="${esc(nm)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5"/></svg>Data rinci</button><small class="lrs${has?' ok':''}">${has?'✓ sudah ada':'belum ada'}</small>`}}
   if(col==='C'&&+row>5){const x=sinfoTxt(v);if(x){const nm0=String(x.h).split("|")[0].trim();return `<div class="sn" title="${esc([x.h,x.l1,x.l2].filter(Boolean).join('\n'))}"><b>${esc(nm0)}</b>${(()=>{const t=snSub(nm0,x);return t?t.split('\n').map(z=>`<i class="snx">${esc(z)}</i>`).join(''):''})()}</div>`}}
-  if(col==='F'&&isChkRow(cur,row)){if(!raw(cur,'E'+row))return '<span class="lib">LIBUR</span>';const b=chg(cur,ref);if(b)return `${fmt(v)} <span class="${b>0?'upa':'dna'}">${b>0?'▲+':'▼'}${b}</span>`}
+  if(col==='F'&&isChkRow(cur,row)){if(!raw(cur,'E'+row))return '<span class="lib">LIBUR</span>';if(st.man&&st.man[row]!=null)return EXP?fmt(v):`${fmt(v)} <span class="mnl" title="Diubah manual, data rinci ${rinciN(row)}">✎</span>`;const b=chg(cur,ref);if(b)return `${fmt(v)} <span class="${b>0?'upa':'dna'}">${b>0?'▲+':'▼'}${b}</span>`}
   return fmt(v)}
 function schoolRows(ref){const sh=M.sheets[cur],[c,r]=split(ref);const m=sh.merges.find(x=>x[0]===r&&x[1]===c);if(!m)return null;const rows=[];for(let i=m[0];i<=m[2];i++)if(isChkRow(cur,i))rows.push(i);return rows.length?rows:null}
 const RSTAT={};
@@ -936,7 +952,7 @@ let sel=null;
 $('view').addEventListener('click',e=>{const td=e.target.closest('td[data-r]');if(!td)return;sel=td.dataset.r;$('ref').textContent=sel;const c=M.sheets[cur].cells[sel];$('fx').value=c&&c.f!=null?'='+c.f:fmt(val(cur,sel)).replace(/<[^>]+>/g,'')||(typeof val(cur,sel)==='boolean'?String(val(cur,sel)).toUpperCase():'');
   if(!isAdmin())return;if(typeof raw(cur,sel)==='boolean'){set(sel,!raw(cur,sel));return}
   if(cur>0&&td.classList.contains('sch')){const rows=schoolRows(sel);const allOn=rows.every(r=>raw(cur,'E'+r));rows.forEach(r=>st.ov[cur]['E'+r]=!allOn);render();queue();toast((allOn?'Diliburkan: ':'Dimasukkan: ')+String(val(cur,sel)))}});
-$('view').addEventListener('dblclick',e=>{const t0=e.target.closest('td[data-r]');if(t0&&isAdmin()&&/^F\d+$/.test(t0.dataset.r)&&isChkRow(cur,t0.dataset.r.slice(1))){toast('Jumlah PM diubah lewat Data Rinci — tambah/hapus/ubah status orangnya di sana');return}const td=e.target.closest('td.ed');if(!td||typeof raw(cur,td.dataset.r)==='boolean')return;edit(td)});
+$('view').addEventListener('dblclick',e=>{const t0=e.target.closest('td[data-r]');if(t0&&isAdmin()&&/^F\d+$/.test(t0.dataset.r)&&isChkRow(cur,t0.dataset.r.slice(1))){editManual(+t0.dataset.r.slice(1));return}const td=e.target.closest('td.ed');if(!td||typeof raw(cur,td.dataset.r)==='boolean')return;edit(td)});
 function edit(td){const ref=td.dataset.r,old=raw(cur,ref);const w=td.getBoundingClientRect();const inp=document.createElement('textarea');inp.className='inl';inp.value=old??'';
   Object.assign(inp.style,{left:(w.left+scrollX)+'px',top:(w.top+scrollY)+'px',width:Math.max(w.width,80)+'px',height:Math.max(w.height,28)+'px'});document.body.appendChild(inp);inp.focus();inp.select();
   let fin=false;const done=ok=>{if(fin)return;fin=true;const t=inp.value;inp.remove();if(!ok)return;let v=t.trim()===''?null:(/^-?\d+([.,]\d+)?$/.test(t.trim())?parseFloat(t.replace(',','.')):t);if(v!==old)set(ref,v)};
@@ -1092,7 +1108,7 @@ function hitung(nm){const b=blocks().find(x=>x.nm===nm),d=RD[nm],NA=(st.na||{})[
   for(const x of b.rows)c[x.lb.toLowerCase()]={L:0,P:0,n:0,x:0,r:x.r,lb:x.lb};const unk={n:0,k:new Set()};
   if(d&&d.b3)b3calc(d);else if(d)schCalc(d);if(d&&!NA)for(const g of[0,1]){const I=IX(d,g);for(const r of(g?d.gx:d.sx)){const o=c[grpOf(r[I.k],g,b.rows)];if(!o){if(stOf(r[I.s])==='Aktif'){unk.n++;unk.k.add(String(r[I.k]||'(kosong)'))}continue}if(stOf(r[I.s])!=='Aktif'||(d.b3&&!b3ok(d,r))){o.x=(o.x||0)+1;continue}o.n++;o[/^l/i.test(r[I.jk])?'L':'P']++}}
   return {b,c,unk}}
-function syncPM(nm,silent,force){const h=hitung(nm);if(!h)return[];const ch=[];
+function syncPM(nm,silent,force){const h=hitung(nm);if(!h)return[];const ch=[];setTimeout(bersihManual,0);
   for(const k in h.c){const o=h.c[k];const now=num(val(0,'F'+o.r));if(now!==o.n){ch.push(`${o.lb}: ${now} → ${o.n}`);
       if(st.bl[o.r]==null)st.bl[o.r]=now;st.ov[0]['F'+o.r]=o.n}}
   if(ch.length){clearCache();render();queue();if(!silent)toast('Data PM mingguan ikut berubah — '+ch.join(', '))}return ch}
@@ -1103,7 +1119,7 @@ function ask(o){return new Promise(res=>{const m=$('ask');m.querySelector('h3').
   sel.style.display=o.opts?'':'none';sel.innerHTML=(o.opts||[]).map(v=>`<option>${esc(v)}</option>`).join('');if(o.def)sel.value=o.def;
   const ok=m.querySelector('.ok'),no=m.querySelector('.no');ok.textContent=o.ok||'OK';ok.className='ok'+(o.danger?' danger':'');m.classList.remove('hide');(o.input?ta:ok).focus();
   const done=v=>{m.classList.add('hide');ok.onclick=no.onclick=null;res(v)};
-  ok.onclick=()=>{if(o.input&&ta.value.trim().length<3){ta.focus();ta.classList.add('err');return}ta.classList.remove('err');done(o.input?ta.value.trim():o.opts?sel.value:true)};no.onclick=()=>done(null)})}
+  ok.onclick=()=>{if(o.input&&ta.value.trim().length<(o.min??3)){ta.focus();ta.classList.add('err');return}ta.classList.remove('err');done(o.input?ta.value.trim():o.opts?sel.value:true)};no.onclick=()=>done(null)})}
 function logA(aksi,nama,alasan){(RD._log=RD._log||[]).unshift({t:new Date().toISOString(),sek:rSel,aksi,nama,alasan:alasan||''});if(RD._log.length>2000)RD._log.length=2000}
 
 /* ---------- formulir alergi ---------- */
@@ -1486,7 +1502,7 @@ function tarikDlg(){if(!isAdmin()){toast('Masuk admin dulu untuk menarik data');
   $('tGo').onclick=async()=>{const p=ptg();if(!p.nama){$('tNm').focus();return toast('Nama admin wajib diisi')}if(!pad.has())return toast('Tanda tangan admin wajib diisi');
     const dl=$('tDl').checked,ar=$('tAr').checked,fd=$('tFd').value.trim();if(!dl&&!ar)return toast('Pilih unduh dan/atau arsip');if(ar&&!/[-\w]{25,}/.test(fd)){$('tFd').focus();return toast('Tempel link folder Google Drive yang benar')}
     const si=+$('tHari').value,ttd=pad.data();window._tLast={si,nama:p.nama,jab:p.jab,ttd,dl,ar};try{localStorage.setItem('pm-ptg',JSON.stringify({nama:p.nama,jab:p.jab,ttd}))}catch(e){}
-    m.remove();busy('Menarik data '+sheetName(si)+'…',async()=>{
+    m.remove();busy('Menarik data '+sheetName(si)+'…',()=>tanpaTanda(async()=>{
       if(ar)await apiPost({act:'setDrive',link:fd});
       const c0=cur,J=await needPDF(true),d=new J({orientation:'landscape',unit:'mm',format:'a4'});d._mpmN=0;
       toast('1/3 Menyiapkan tabel '+sheetName(si)+'…');try{cur=si;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}toast('2/3 Membuat PDF…');await pmPDF(null,d)}finally{cur=c0;render()}
@@ -1498,7 +1514,7 @@ function tarikDlg(){if(!isAdmin()){toast('Masuk admin dulu untuk menarik data');
       mpmStamp(d,[si]);const _t=new Date(),_j=String(_t.getHours()).padStart(2,'0')+'.'+String(_t.getMinutes()).padStart(2,'0');const nm=`Data_PM_${iso(dOf(si-1))}_${HARI[si-1]}_ditarik_${iso(_t)}_jam_${_j}.pdf`;const blob=d.output('blob');
       if(dl)await saveFile(nm,blob);let AJ=null,AE='';
       if(ar){toast('3/3 Mengunggah ke Google Drive…');try{const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});AJ=await apiPost({act:'arsipPDF',name:nm,data:b64})}catch(e){AE=e.message||String(e)}}
-      hasilDlg({si,nm,blob,dl,ar,AJ,AE,teks:ringkasWA(si,p)})})}}
+      hasilDlg({si,nm,blob,dl,ar,AJ,AE,teks:ringkasWA(si,p)})}))}}
 function hasilDlg(o){document.querySelectorAll('#hdlg').forEach(x=>x.remove());const m=document.createElement('div');m.id='hdlg';m.className='mdl';const url=URL.createObjectURL(o.blob);
   const st=[];if(o.dl)st.push(`<div class="hs ok"><b>✓ PDF diunduh ke perangkat</b><small>${esc(o.nm)}</small></div>`);
   if(o.ar)st.push(o.AJ?`<div class="hs ok"><b>✓ Diarsipkan ke Google Drive</b><small>${esc((o.AJ.folder?o.AJ.folder+' › ':'')+o.AJ.name)}${o.AJ.arsip?'<br>'+o.AJ.arsip+' versi lama diberi label ARSIP':''}</small>${o.AJ.url?`<a href="${esc(o.AJ.url)}" target="_blank" rel="noopener">Buka di Drive ↗</a>`:''}</div>`:`<div class="hs no"><b>✕ Gagal arsip ke Google Drive</b><small>${esc(o.AE)}</small></div>`);
@@ -1652,10 +1668,10 @@ function jarakDlg(){if(!isAdmin())return toast('Masuk sebagai admin dulu untuk m
   document.body.appendChild(m);m.onclick=e=>{if(e.target===m||e.target.dataset.jx!=null)m.remove();else if(e.target.dataset.js!=null){const o={};m.querySelectorAll('[data-jr]').forEach(i=>{const v=i.value.trim().replace(',','.');if(v&&parseFloat(v)>0)o[i.dataset.jr]=parseFloat(v)});st.jarak=o;queue();m.remove();toast('Jarak tersimpan')}}}
 function dlPM(btn){const fn=x=>`Data_PM_${safeN(rgTxt(st.senin))}_${safeN(sheetName(cur))}.${x}`;dlMenu(btn,[
   ['📏 Atur jarak sekolah','Khusus admin · km dari SPPG, ikut terbawa di PDF',()=>jarakDlg()],
-  ['📄 PDF harian','Tab hari ini · bisa dibaca BAST, Driver, TakarGizi',()=>{if(cur===0)return toast('Pilih dulu tab hari (Senin–Jumat) di bawah');busy('Menyiapkan PDF harian…',async()=>pmPDF(fn('pdf')))}],
-  ['📚 PDF mingguan','Senin–Jumat dalam satu file · bisa dibaca aplikasi lain',()=>busy('Menyiapkan PDF mingguan (5 hari)…',pmPDFMinggu)],
-  ['📊 Excel','Sama seperti tampilan, semua tab hari',()=>busy('Menyiapkan Excel…',pmXLSX)],
-  ['📝 Word','Tabel + rekap, bisa diedit',()=>busy('Menyiapkan Word…',async()=>pmDOCX2(fn('docx')))]])}
+  ['📄 PDF harian','Tab hari ini · bisa dibaca BAST, Driver, TakarGizi',()=>{if(cur===0)return toast('Pilih dulu tab hari (Senin–Jumat) di bawah');busy('Menyiapkan PDF harian…',()=>tanpaTanda(()=>pmPDF(fn('pdf'))))}],
+  ['📚 PDF mingguan','Senin–Jumat dalam satu file · bisa dibaca aplikasi lain',()=>busy('Menyiapkan PDF mingguan (5 hari)…',()=>tanpaTanda(pmPDFMinggu))],
+  ['📊 Excel','Sama seperti tampilan, semua tab hari',()=>busy('Menyiapkan Excel…',()=>tanpaTanda(pmXLSX))],
+  ['📝 Word','Tabel + rekap, bisa diedit',()=>busy('Menyiapkan Word…',()=>tanpaTanda(()=>pmDOCX2(fn('docx'))))]])}
 /* --- Rekapitulasi --- */
 async function rkSnap(){const b=$('rkBody');return snapClone(b,'rekap','REKAPITULASI PENERIMA MANFAAT — '+SPPG,`Periode ${rgTxt(st.senin)} · ${sheetName(rkS)} · dicetak ${new Date().toLocaleString('id-ID')}`,1300)}
 function rkExcel(){if(!window.XLSX)return toast('Pustaka Excel belum termuat');const ws=XLSX.utils.aoa_to_sheet([['REKAPITULASI PENERIMA MANFAAT — '+SPPG],['Periode '+rgTxt(st.senin)+' · '+sheetName(rkS)],[]]);let r=3;
