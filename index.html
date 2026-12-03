@@ -1519,8 +1519,8 @@ async function pmSnap(){const t=document.querySelector('#view table');if(!t)thro
   return snapClone(box,'view','DATA PM MINGGUAN — '+SPPG,`Periode ${rgTxt(st.senin)} · ${sheetName(cur)} · dicetak ${new Date().toLocaleString('id-ID')}`,tw+sw+10)}
 async function addCarlito(d){try{window._CARL=window._CARL||await Promise.all(['Carlito-Regular','Carlito-Bold'].map(async n=>{let r=await fetch('fonts/'+n+'.ttf').catch(()=>null);if(!r||!r.ok)r=await fetch(n+'.ttf');if(!r.ok)throw 0;const b=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)}));
   d.addFileToVFS('Carlito-Regular.ttf',_CARL[0]);d.addFont('Carlito-Regular.ttf','Carlito','normal');d.addFileToVFS('Carlito-Bold.ttf',_CARL[1]);d.addFont('Carlito-Bold.ttf','Carlito','bold');return 'Carlito'}catch(e){return 'helvetica'}}
-async function ensureRD(){try{if(typeof isAdmin==='function'&&isAdmin()&&API()&&!Object.keys(RD||{}).some(k=>k[0]!=='_'))await loadRinci()}catch(e){}}
-async function pmPDF(fn,D){if(!D)await ensureRD();const J=await needPDF(true);const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
+async function ensureRD(){try{if(API()&&pin&&!Object.keys(RD||{}).some(k=>k[0]!=='_'))await loadRinci()}catch(e){}}
+async function pmPDF(fn,D){await ensureRD();const J=await needPDF(true);const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
   const host=document.createElement('div');host.id='view';host.style.cssText='position:absolute;left:-30000px;top:0;width:1250px';for(const[k,v]of[['height','auto'],['overflow','visible']])host.style.setProperty(k,v,'important');
   const c=t.cloneNode(true);c.style.setProperty('width','1250px','important');
   await needH2C();const KIMG={};{host.appendChild(c);document.body.appendChild(host);await new Promise(r=>setTimeout(r,50));/* cepat: lencana Data Rinci/Surat Libur ditulis sebagai teks, bukan gambar per sel */host.remove();host.innerHTML=''}
@@ -1576,9 +1576,9 @@ function paketHari2(si){const sh=M.sheets[0];const po=r=>{const m=sh.merges.find
     const S=sebaranKel(b.nm,b,si,dt),o=si>0?(st.ov[si]||{}):{};
     const kel=b.rows.map(rw=>{const k=S.out[rw.lb.toLowerCase()]||{n:0,jk:{},umur:{}},jml=num(val(si,'F'+rw.r)),man=si>0?('MAN'+rw.r) in o:(st.man&&st.man[rw.r]!=null),rc=si>0?rinciHari(si,rw.r):rinciN(rw.r);
       const e={nama:rw.lb,porsi:po(rw.r),masuk:si>0?raw(si,'E'+rw.r)!==false:true,jumlah:jml,dasar:num(val(0,'F'+rw.r)),sumber:man?'manual':'rinci'};if(man)e.rinci=rc;
-      e.jk=pasSebaran(k.jk,['L','P','?'],k.n,jml);e.umur=pasSebaran(k.umur,[...UMUR_KEYS,'?'],k.n,jml);
+      e.umur=pasSebaran(k.umur,[...UMUR_KEYS,'?'],k.n,jml);
       if(/bumil|hamil/i.test(rw.lb))e.hamil_trimester={'?':jml};if(/busui|menyusui/i.test(rw.lb))e.menyusui={'?':jml};
-      if(!e.masuk){e.jk={};e.umur={}}return e});
+      if(!e.masuk)e.umur={};return e});
     const tot=kel.reduce((a,k)=>a+k.jumlah,0);
     return {kode:kodeSek(b.nm,npsn,kat),nama:b.nm,kategori:kat,npsn,alamat:cl(x.al),jam_makan:/^\d{1,2}[:.]\d{2}$/.test(cl(x.jam))?cl(x.jam).replace('.',':').padStart(5,'0'):'',
       kontak:{pic:namaBersih(pf.pic)||namaBersih(x.pic),hp_pic:hpNorm(pf.wapic)||hpNorm(x.hp),kepsek:namaBersih(pf.ks)},
