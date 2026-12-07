@@ -1667,7 +1667,17 @@ body.hp{padding:0!important;margin:0!important;overflow-x:hidden;background:#fbf
 #hpv .xwk{margin:10px 12px 0;background:#fff;border:1px solid #ece6f2;border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}#hpv .xwk select{max-width:55%;height:30px;border:1px solid #e2dbea;border-radius:7px;font:12px 'IBM Plex Sans',system-ui}
 #hpv .xnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid #ece6f2;padding:5px 0 calc(5px + env(safe-area-inset-bottom))}
 #hpv .xnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;font:600 10px 'IBM Plex Sans',system-ui;color:#8a8496;padding:2px 0}
-#hpv .xnav button.on{color:#6b5b8c}#hpv .xnav button.on svg{color:#e0866a}`;
+#hpv .xnav button.on{color:#6b5b8c}#hpv .xnav button.on svg{color:#e0866a}
+body.hp #hpv{padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))!important}
+#hpv .xh{border:1px solid #ece6f2;border-radius:12px;margin-bottom:8px}
+#hpv .xac,#hpv .xtool{border:1px solid #ece6f2;border-radius:10px;margin-bottom:8px}
+#hpv .xtw{border:1px solid #ece6f2;border-radius:12px;overflow:auto;background:#fff}
+#hpv .xleg{padding:8px 2px}
+#hpv .xwk,#hpv .xgr,#hpv .xsec{margin-left:0;margin-right:0}
+#hpv .xemp{margin:12px 0}
+#hpv .xrk td,#hpv .xrk th{padding-left:3px;padding-right:3px;font-size:10.5px}#hpv .xrk td.nm{max-width:112px}#hpv .xrk th:first-child,#hpv .xrk td:first-child{padding-left:7px}
+#hpv .xnav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));border:1px solid #ece6f2;border-radius:16px;box-shadow:0 4px 14px rgba(59,47,74,.10);padding:5px 0}
+`;
   document.head.appendChild(css);
   const v=document.createElement('div');v.id='hpv';document.body.insertBefore(v,document.body.firstChild);
   const btn=document.createElement('button');btn.id='hpBtn';btn.type='button';btn.className='ni';{const ad=document.getElementById('admin');if(ad&&ad.parentNode)ad.parentNode.insertBefore(btn,ad);else document.body.appendChild(btn)}
@@ -1704,10 +1714,10 @@ body.hp{padding:0!important;margin:0!important;overflow-x:hidden;background:#fbf
     S.forEach(x=>{const on=x.d.filter(d=>!d.libur);x.rata=on.length?Math.round(on.reduce((a,d)=>a+d.total,0)/on.length):0;x.minggu=x.d.reduce((a,d)=>a+(d.libur?0:d.total),0)});
     const tot=H.reduce((a,h)=>a+h.total,0),nl=H.reduce((a,h)=>a+h.sekolah.filter(x=>x.libur&&!x.nonaktif).length,0),mx=Math.max(1,...S.map(x=>x.rata));
     return `<div class="xh"><div class="xt1"><b>Rekap seminggu</b><small>${esc(rgTxt(st.senin))}</small></div>
-      <div class="xkp"><div><b>${nf(tot)}</b><span>Porsi seminggu</span></div><div><b>${nf(Math.round(tot/5))}</b><span>Rata-rata/hari</span></div><div><b>${S.filter(x=>!x.nonaktif).length}</b><span>Sekolah/pos</span></div><div><b style="color:${nl?'#c0392b':'#1e8c4a'}">${nl}</b><span>Libur (sekolah-hari)</span></div></div></div>
+      <div class="xkp"><div><b>${nf(tot)}</b><span>Porsi seminggu</span></div><div><b>${nf(Math.round(tot/5))}</b><span>Rata-rata/hari</span></div><div><b>${S.filter(x=>!x.nonaktif).length}</b><span>Sekolah/pos</span></div><div><b style="color:${nl?'#c0392b':'#1e8c4a'}">${nl}</b><span>Libur</span></div></div></div>
       ${tools('Cari sekolah…')}
-      <div class="xtw"><table class="xtb"><tr>${sortHead('rk',[['nama','Sekolah / pos']])}${[1,2,3,4,5].map(i=>`<th class="${isToday(i)?'tdy':''}" data-hi="${i}">${esc(HARI[i-1].slice(0,3))}</th>`).join('')}${sortHead('rk',[['rata','Rata²']])}</tr>
-      ${grpRows(S,6,R=>nf(R.reduce((a,x)=>a+x.rata,0)),(x,c)=>`<tr data-sk="${esc(x.nama)}"><td class="nm"><span class="xdot" style="background:${c[0]}"></span>${esc(x.nama)}</td>${x.d.map((d,i)=>d.libur?'<td class="L">L</td>':`<td class="${isToday(i+1)?'tdy':''}">${nf(d.total)}</td>`).join('')}<td><div class="xbar"><i style="width:${Math.max(3,x.rata/mx*30)}px"></i><b>${nf(x.rata)}</b></div></td></tr>`,'rk',(x,k)=>x[k])}
+      <div class="xtw"><table class="xtb xrk"><tr>${sortHead('rk',[['nama','Sekolah / pos']])}${[1,2,3,4,5].map(i=>`<th class="${isToday(i)?'tdy':''}" data-hi="${i}">${esc(HARI[i-1].slice(0,3))}</th>`).join('')}${sortHead('rk',[['rata','Rata²']])}</tr>
+      ${grpRows(S,6,R=>nf(R.reduce((a,x)=>a+x.rata,0)),(x,c)=>`<tr data-sk="${esc(x.nama)}"><td class="nm"><span class="xdot" style="background:${c[0]}"></span>${esc(x.nama)}</td>${x.d.map((d,i)=>d.libur?'<td class="L">L</td>':`<td class="${isToday(i+1)?'tdy':''}">${nf(d.total)}</td>`).join('')}<td><div class="xbar"><i style="width:${Math.max(3,x.rata/mx*16)}px"></i><b>${nf(x.rata)}</b></div></td></tr>`,'rk',(x,k)=>x[k])}
       <tr class="gt"><td>TOTAL</td>${H.map(h=>`<td>${nf(h.total)}</td>`).join('')}<td>${nf(Math.round(tot/5))}</td></tr></table></div>
       <div class="xleg"><span><b style="color:#c0392b">L</b> libur</span><span>Ketuk nama hari untuk membuka Data PM hari itu</span></div>
       <div class="xac" style="border-top:1px solid #ece6f2"><button class="p" data-ha="tarik">Tarik data</button><button data-ha="pdfm">PDF minggu</button><button data-ha="xls">Excel</button></div>`}
