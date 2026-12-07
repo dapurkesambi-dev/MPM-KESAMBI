@@ -1614,6 +1614,65 @@ function ttdPad(cv){const g=cv.getContext('2d');const fit=()=>{const r=cv.getBou
   return{clear(){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);fit();dirty=false},img:null,
     async load(src){const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=src});this.clear();const r=cv.getBoundingClientRect();const s=Math.min(r.width/im.width,r.height/im.height);const w=im.width*s,h=im.height*s;g.drawImage(im,(r.width-w)/2,(r.height-h)/2,w,h);dirty=true},
     has(){return dirty},data(){return cv.toDataURL('image/png')}}}
+
+/* ================= MODE HP (tombol pilih, disimpan di perangkat) ================= */
+(function(){
+  const K='pm-mode',isHP=()=>{try{return localStorage.getItem(K)==='hp'}catch(e){return false}};
+  const vp=()=>document.querySelector('meta[name=viewport]');
+  const css=document.createElement('style');css.textContent=`
+#hpBtn{position:fixed;right:10px;bottom:10px;z-index:900;border:0;border-radius:22px;padding:9px 14px;font:700 13px system-ui;background:#3b2f4a;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer}
+body.hp #snav,body.hp .top,body.hp #per,body.hp #admHint,body.hp .fxb,body.hp #tabs,body.hp #sumbar{display:none!important}
+body.hp #main{position:absolute!important;left:-30000px!important;top:0;width:1366px}
+body.hp{padding:0!important;margin:0!important;overflow-x:hidden}
+#hpv{display:none}body.hp #hpv{display:block;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937;padding:0 0 70px}
+#hpv .hh{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e5e7eb;padding:10px 12px 8px}
+#hpv .hh b{font-size:16px;display:block}#hpv .hh small{color:#6b7280}
+#hpv .days{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
+#hpv .days button{flex:0 0 auto;border:1px solid #d1d5db;background:#fff;border-radius:18px;padding:7px 12px;font:600 13px system-ui;color:#374151}
+#hpv .days button.on{background:#3b2f4a;color:#fff;border-color:#3b2f4a}#hpv .days button.td:not(.on){border-color:#d97757;color:#b4552f}
+#hpv .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+#hpv .sum div{background:#f6f3fa;border-radius:12px;padding:10px;text-align:center}#hpv .sum b{display:block;font-size:22px}#hpv .sum span{font-size:12px;color:#6b7280}
+#hpv .act{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 4px}
+#hpv .act button{min-height:46px;border-radius:12px;border:1px solid #d1d5db;background:#fff;font:600 14px system-ui;color:#1f2937}
+#hpv .act button.pri{grid-column:1/-1;background:#d97757;border-color:#d97757;color:#fff}
+#hpv h4{margin:16px 12px 6px;font-size:13px;letter-spacing:.04em;color:#6b7280;display:flex;justify-content:space-between}
+#hpv details{margin:0 12px 8px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
+#hpv summary{list-style:none;padding:10px 12px;display:flex;gap:8px;align-items:center;cursor:pointer}#hpv summary::-webkit-details-marker{display:none}
+#hpv summary .n{flex:1;font-weight:600}#hpv summary .t{font-weight:800;font-size:17px}
+#hpv .lb{font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px;background:#fde2e2;color:#9b1c1c}
+#hpv .kp{font-size:12px;color:#6b7280}
+#hpv table{width:100%;border-collapse:collapse;font-size:14px}#hpv td{padding:6px 12px;border-top:1px solid #f1f1f1}#hpv td:last-child{text-align:right;font-weight:600}
+#hpv tr.off td{color:#9ca3af;text-decoration:line-through}
+#hpv .gt{margin:14px 12px;padding:12px;border-radius:12px;background:#3b2f4a;color:#fff;display:flex;justify-content:space-between;font-weight:700}`;
+  document.head.appendChild(css);
+  const v=document.createElement('div');v.id='hpv';document.body.insertBefore(v,document.body.firstChild);
+  const btn=document.createElement('button');btn.id='hpBtn';btn.type='button';document.body.appendChild(btn);
+  const KAT=[['SD','SD SEDERAJAT'],['SMP','SMP SEDERAJAT'],['SMA','SMA SEDERAJAT'],['TK','PAUD / TK / RA'],['B3','B3 — BALITA, BUSUI, BUMIL'],['UJI','UJI ORGANOLEPTIK']];
+  const nf=n=>Number(n||0).toLocaleString('id-ID');
+  function hariDef(){const t=new Date(todayJ()+'T00:00:00').getDay();return t>=1&&t<=5?t:1}
+  function hpRender(){if(!isHP())return;try{
+    if(cur===0){const b=document.querySelector(`#tabs button[data-i="${hariDef()}"]`);if(b){b.click();return}}
+    const h=paketHari2(cur),S=h.sekolah,grp={};S.forEach(x=>{const k=KAT.some(a=>a[0]===x.kategori)?x.kategori:'LAIN';(grp[k]=grp[k]||[]).push(x)});
+    const days=[1,2,3,4,5].map(i=>{const td=iso(dOf(i-1))===todayJ();return `<button data-hi="${i}" class="${i===cur?'on':''}${td?' td':''}">${esc(HARI[i-1].slice(0,3))} ${esc(iso(dOf(i-1)).slice(8))}${td?' •':''}</button>`}).join('');
+    const kartu=x=>`<details><summary><span class="n">${esc(x.nama)}<br><span class="kp">Kecil ${nf(x.kecil)} · Besar ${nf(x.besar)}${x.jam_makan?' · makan '+esc(x.jam_makan):''}</span></span>${x.libur?'<span class="lb">LIBUR</span>':''}<span class="t">${nf(x.total)}</span></summary>
+      <table>${x.kelompok.map(k=>`<tr class="${k.masuk?'':'off'}"><td>${esc(k.nama)} <span class="kp">(${k.porsi})</span></td><td>${nf(k.jumlah)}</td></tr>`).join('')}</table></details>`;
+    v.innerHTML=`<div class="hh"><b>Data PM · ${esc(sheetName(cur))}</b><small>Periode ${esc(rgTxt(st.senin))} · ${pin?'admin':'tamu'}</small><div class="days">${days}</div></div>
+      <div class="sum"><div><b>${nf(h.total)}</b><span>Total PM</span></div><div><b>${nf(h.kecil)}</b><span>Porsi kecil</span></div><div><b>${nf(h.besar)}</b><span>Porsi besar</span></div></div>
+      <div class="act"><button class="pri" data-ha="tarik">✍️ Tarik data harian</button><button data-ha="pdf">📄 PDF harian</button><button data-ha="pdfm">📚 PDF mingguan</button><button data-ha="adm" style="grid-column:1/-1">${pin?'🔓 Keluar admin':'🔐 Masuk admin'}</button></div>
+      ${[...KAT,['LAIN','LAINNYA']].filter(a=>grp[a[0]]).map(([k,l])=>`<h4><span>${esc(l)}</span><span>${nf(grp[k].reduce((a,x)=>a+x.total,0))}</span></h4>${grp[k].map(kartu).join('')}`).join('')}
+      <div class="gt"><span>GRAND TOTAL</span><span>${nf(h.total)}</span></div>`;
+  }catch(e){v.innerHTML='<p style="padding:16px">Gagal menampilkan mode HP: '+esc(e.message)+'</p>'}}
+  v.addEventListener('click',e=>{const d=e.target.closest('[data-hi]');if(d){const b=document.querySelector(`#tabs button[data-i="${d.dataset.hi}"]`);if(b)b.click();return}
+    const a=e.target.closest('[data-ha]');if(!a)return;const k=a.dataset.ha;
+    if(k==='tarik')tarikDlg();else if(k==='adm')$('admin').click();
+    else if(k==='pdf')busy('Menyiapkan PDF harian…',()=>tanpaTanda(()=>pmPDF(`Data_PM_${safeN(rgTxt(st.senin))}_${safeN(sheetName(cur))}.pdf`)));
+    else if(k==='pdfm')busy('Menyiapkan PDF mingguan (5 hari)…',()=>tanpaTanda(pmPDFMinggu))});
+  function terap(){const hp=isHP();document.body.classList.toggle('hp',hp);const m=vp();if(m)m.setAttribute('content',hp?'width=device-width,initial-scale=1':'width=1366');btn.textContent=hp?'💻 Mode Laptop':'📱 Mode HP';if(hp){hpRender();scrollTo(0,0)}}
+  btn.onclick=()=>{try{localStorage.setItem(K,isHP()?'laptop':'hp')}catch(e){}terap()};
+  const r0=render;render=function(){const x=r0.apply(this,arguments);try{hpRender()}catch(e){}return x};
+  window.hpRender=hpRender;setTimeout(terap,0);
+})();
+
 function tarikDlg(){if(!isAdmin()){toast('Masuk admin dulu untuk menarik data');$('admin').click();return}
   let sv={};try{sv=JSON.parse(localStorage.getItem('pm-ptg')||'{}')}catch(e){}
   const LST=window._tLast;const def=LST?LST.si:cur>0?cur:(()=>{const t=new Date(todayJ()+'T00:00:00').getDay();return t>=1&&t<=5?t:1})();if(LST){sv={...sv,nama:LST.nama,jab:LST.jab}}
@@ -1855,6 +1914,7 @@ function jarakDlg(){if(!isAdmin())return toast('Masuk sebagai admin dulu untuk m
 function dlPM(btn){const fn=x=>`Data_PM_${safeN(rgTxt(st.senin))}_${safeN(sheetName(cur))}.${x}`;dlMenu(btn,[
   ['📄 PDF harian','Tab hari ini · bisa dibaca BAST, Driver, TakarGizi',()=>{if(cur===0)return toast('Pilih dulu tab hari (Senin–Jumat) di bawah');busy('Menyiapkan PDF harian…',()=>tanpaTanda(()=>pmPDF(fn('pdf'))))}],
   ['📚 PDF mingguan','Senin–Jumat dalam satu file · bisa dibaca aplikasi lain',()=>busy('Menyiapkan PDF mingguan (5 hari)…',()=>tanpaTanda(pmPDFMinggu))],
+  ['🚚 Generator BAST','Buka aplikasi BAST · lalu masukkan PDF harian di atas',()=>window.open('https://bastkesambi.netlify.app/','_blank','noopener')],
   ['🗂 Rekap mingguan ke Google Drive','Khusus admin · PDF + Excel Data PM & Data rinci ke folder Drive',()=>mingguDlg()],
   ['📊 Excel','Sama seperti tampilan, semua tab hari',()=>busy('Menyiapkan Excel…',()=>tanpaTanda(pmXLSX))],
   ['📝 Word','Tabel + rekap, bisa diedit',()=>busy('Menyiapkan Word…',()=>tanpaTanda(()=>pmDOCX2(fn('docx'))))]])}
