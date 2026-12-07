@@ -1622,7 +1622,7 @@ function ttdPad(cv){const g=cv.getContext('2d');const fit=()=>{const r=cv.getBou
   const vp=()=>document.querySelector('meta[name=viewport]');
   if(!document.getElementById('plexFont')){const l=document.createElement('link');l.id='plexFont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap';document.head.appendChild(l)}
   const css=document.createElement('style');css.textContent=`
-#hpBtn{position:fixed;right:10px;bottom:10px;z-index:900;border:0;border-radius:16px;padding:6px 11px;font:600 12px system-ui;background:rgba(107,91,140,.92);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);cursor:pointer}
+
 body.hp #hpBtn{display:none}
 body.hp,body.hp *{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
 body.hp #snav,body.hp .top,body.hp #per,body.hp #admHint,body.hp .fxb,body.hp #tabs,body.hp #sumbar,body.hp #kpiA,body.hp .status,body.hp #rinci,body.hp #rekap{display:none!important}
@@ -1670,7 +1670,7 @@ body.hp{padding:0!important;margin:0!important;overflow-x:hidden;background:#fbf
 #hpv .xnav button.on{color:#6b5b8c}#hpv .xnav button.on svg{color:#e0866a}`;
   document.head.appendChild(css);
   const v=document.createElement('div');v.id='hpv';document.body.insertBefore(v,document.body.firstChild);
-  const btn=document.createElement('button');btn.id='hpBtn';btn.type='button';document.body.appendChild(btn);
+  const btn=document.createElement('button');btn.id='hpBtn';btn.type='button';btn.className='ni';{const ad=document.getElementById('admin');if(ad&&ad.parentNode)ad.parentNode.insertBefore(btn,ad);else document.body.appendChild(btn)}
   const KT=[['SD','SD SEDERAJAT'],['SMP','SMP SEDERAJAT'],['SMA','SMA SEDERAJAT'],['TK','PAUD / TK / RA'],['B3','B3 — BALITA, BUSUI, BUMIL'],['UJI','UJI ORGANOLEPTIK'],['LAIN','LAINNYA']];
   const KC={SD:['#5b8def','#dbe7ff','#1e3a8a'],SMP:['#06b6d4','#d5f3f8','#155e75'],SMA:['#8b5cf6','#ece3ff','#4c1d95'],TK:['#f59e0b','#ffe6cf','#9a3412'],B3:['#10b981','#d6f5e6','#065f46'],UJI:['#ec4899','#fde2ef','#9d174d'],LAIN:['#94a3b8','#eef1f5','#334155']};
   const kat=x=>KT.some(a=>a[0]===x.kategori)?x.kategori:'LAIN';
@@ -1773,7 +1773,7 @@ body.hp{padding:0!important;margin:0!important;overflow-x:hidden;background:#fbf
       r.innerHTML=`<td colspan="5" style="background:#fbf8fd;padding:2px 8px 6px 20px;position:static"><table style="width:100%;font-size:10.5px">${x.kelompok.map(k=>`<tr style="background:none${k.masuk?'':';color:#b5aec0;text-decoration:line-through'}"><td style="position:static;border:0;padding:2px 0">${esc(k.nama)} <span style="color:#8a8496">(${k.porsi})</span></td><td style="border:0;padding:2px 0">${nf(k.jumlah)}</td></tr>`).join('')}${x.jam_makan?`<tr style="background:none"><td style="position:static;border:0;color:#8a8496">Jam makan</td><td style="border:0">${esc(x.jam_makan)}</td></tr>`:''}</table></td>`;tr.after(r)}});
   v.addEventListener('input',e=>{const t=e.target;if(t.matches('[data-q],[data-rq]')){q=t.value;clearTimeout(v._q);v._q=setTimeout(hpRender,200)}});
   v.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-rs]')){rS=t.value;q='';rF='';hpRender()}else if(t.matches('[data-rk]')){rF=t.value;hpRender()}else if(t.matches('[data-wk]')){try{goWeek(t.value)}catch(err){toast('Gagal ganti minggu')}}});
-  function terap(){const hp=isHP();document.body.classList.toggle('hp',hp);const m=vp();if(m)m.setAttribute('content',hp?'width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover':'width=1366');btn.textContent=hp?'Mode laptop':'Mode HP';if(hp){hpRender();scrollTo(0,0)}}
+  function terap(){const hp=isHP();document.body.classList.toggle('hp',hp);const m=vp();if(m)m.setAttribute('content',hp?'width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover':'width=1366');btn.innerHTML=hp?'<span>Mode laptop</span>':'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>Mode HP</span>';if(hp){hpRender();scrollTo(0,0)}}
   btn.onclick=()=>{try{localStorage.setItem(K,isHP()?'laptop':'hp')}catch(e){}terap()};
   v.addEventListener('click',e=>{if(e.target.closest('[data-hml]'))btn.click()});
   const r0=render;render=function(){const x=r0.apply(this,arguments);try{hpRender()}catch(e){}return x};
