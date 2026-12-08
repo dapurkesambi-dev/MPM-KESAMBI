@@ -1520,12 +1520,16 @@ async function pmSnap(){const t=document.querySelector('#view table');if(!t)thro
 async function addCarlito(d){try{window._CARL=window._CARL||await Promise.all(['Carlito-Regular','Carlito-Bold'].map(async n=>{let r=await fetch('fonts/'+n+'.ttf').catch(()=>null);if(!r||!r.ok)r=await fetch(n+'.ttf');if(!r.ok)throw 0;const b=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)}));
   d.addFileToVFS('Carlito-Regular.ttf',_CARL[0]);d.addFont('Carlito-Regular.ttf','Carlito','normal');d.addFileToVFS('Carlito-Bold.ttf',_CARL[1]);d.addFont('Carlito-Bold.ttf','Carlito','bold');return 'Carlito'}catch(e){return 'helvetica'}}
 async function ensureRD(){try{if(API()&&pin&&!Object.keys(RD||{}).some(k=>k[0]!=='_'))await loadRinci()}catch(e){}}
+function alergiTeksBaris(r,si){try{const sh=M.sheets[0],b=blocks().find(x=>x.rows.some(rw=>rw.r==r));if(!b)return '';
+  const po=rr=>{const m=sh.merges.find(x=>x[1]===8&&x[3]===8&&rr>=x[0]&&rr<=x[2]);return String(sh.cells['H'+(m?m[0]:rr)]?.v||'').trim().toLowerCase()==='kecil'?'kecil':'besar'};
+  const S=sebaranKel(b.nm,b,si,si>0?dOf(si-1):new Date(),Object.fromEntries(b.rows.map(rw=>[rw.lb.toLowerCase(),po(rw.r)])));
+  if(!S.alg.length)return '';return 'ALERGI '+S.alg.reduce((a,x)=>a+x.jumlah,0)+' org: '+S.alg.map(x=>x.jenis+' '+x.jumlah+' ('+[x.kecil?'kecil '+x.kecil:'',x.besar?'besar '+x.besar:''].filter(Boolean).join(', ')+')').join('; ')}catch(e){return ''}}
 async function pmPDF(fn,D){await ensureRD();const J=await needPDF(true);const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
   const host=document.createElement('div');host.id='view';host.style.cssText='position:absolute;left:-30000px;top:0;width:1250px';for(const[k,v]of[['height','auto'],['overflow','visible']])host.style.setProperty(k,v,'important');
   const c=t.cloneNode(true);c.style.setProperty('width','1250px','important');
   await needH2C();const KIMG={};{host.appendChild(c);document.body.appendChild(host);await new Promise(r=>setTimeout(r,50));/* cepat: lencana Data Rinci/Surat Libur ditulis sebagai teks, bukan gambar per sel */host.remove();host.innerHTML=''}
   c.querySelectorAll('td').forEach(td=>{const r=td.dataset.r||'';if(KIMG[r]){td.dataset.img=r;td.textContent=' ';return}if(/^E\d+$/.test(r)&&!td.closest('tr.rh')){const on=td.querySelector('.cb.on,input:checked');(td.querySelector('.cb,input')?(td.dataset.cb=on?'1':'0',td.textContent=' '):0)}
-    if(/^K\d+$/.test(r)&&!td.closest('tr.rh')){const a=td.querySelector('.k2a'),b=td.querySelector('.k2b');td.textContent=(a?(a.querySelector('.ok')?'Ada':'Belum'):'')+(b&&/Libur/.test(b.textContent)?' | Libur'+(/Lihat/.test(b.textContent)?' (surat ada)':' (surat belum)'):'')}
+    if(/^K\d+$/.test(r)&&!td.closest('tr.rh')){const a=td.querySelector('.k2a'),b=td.querySelector('.k2b');td.textContent=(a?(a.querySelector('.ok')?'Ada':'Belum'):'')+(b&&/Libur/.test(b.textContent)?' | Libur'+(/Lihat/.test(b.textContent)?' (surat ada)':' (surat belum)'):'');const al=alergiTeksBaris(+r.slice(1),cur);if(al){td.textContent+='\n'+al;td.style.color='#b42318'}}
     if(td.querySelector('.sn')){const sn=td.querySelector('.sn');td.dataset.t=sn.querySelector('b').textContent+[...sn.querySelectorAll('.snx')].map(z=>'\n'+z.textContent).join('');td.textContent=td.dataset.t}if(td.querySelector('.k2h'))td.textContent='Data Rinci / Surat Libur'});
   host.appendChild(c);document.body.appendChild(host);
   const prev=rkS;rkS=cur;let rk=null;try{rkRender();rk=$('rkBody').querySelector('.rkw')}catch(e){}rkS=prev;
@@ -1557,15 +1561,15 @@ function umurKey(lahir,pada){if(!lahir||!pada)return '?';let bl=(pada.getFullYea
 function hpNorm(v){v=String(v||'').replace(/[^\d+]/g,'');if(!v)return '';if(v.startsWith('+62'))v='0'+v.slice(3);else if(v.startsWith('62'))v='0'+v.slice(2);else if(v.startsWith('8'))v='0'+v;return /^08\d{7,12}$/.test(v)?v:''}
 function namaBersih(v){v=String(v??'').trim();if(!v||v==='-')return '';if(/https?:|www\.|maps\.|goo\.gl/i.test(v))return '';if(/^-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(v))return '';if(/^\+?\d[\d\s-]{6,}$/.test(v))return '';return v}
 function kodeSek(nm,npsn,kat){if(/^\d{8}$/.test(String(npsn||'')))return String(npsn);return (kat||'LAIN')+'-'+String(nm||'').toUpperCase().replace(/[^A-Z0-9]+/g,'')}
-function sebaranKel(nm,b,si,dt){/* jk & umur per baris kelompok dari data rinci (yang aktif & hadir hari itu) */
+function sebaranKel(nm,b,si,dt,pk){pk=pk||{};/* jk & umur per baris kelompok dari data rinci (yang aktif & hadir hari itu) */
   const d=(typeof RD!=='undefined'&&RD)?RD[nm]:null,out={},alg={};for(const rw of b.rows)out[rw.lb.toLowerCase()]={n:0,jk:{},umur:{}};if(!d)return {out,alg:[]};
   const absen=si>0?absList(nm,si):new Set();
   for(const g of [0,1]){const I=IX(d,g),H=g?d.gh:d.sh;if(!H)continue;const it=H.findIndex(h=>/^tanggal lahir/i.test(String(h))),ia=typeof iA==='function'?iA(d,g):-1;
     for(const x of (g?d.gx:d.sx)||[]){if(stOf(x[I.s])!=='Aktif')continue;if(absen.has(absKey(d,g,x)))continue;const o=out[grpOf(x[I.k],g,b.rows)];if(!o)continue;o.n++;
       const jk=/^l/i.test(String(x[I.jk]||''))?'L':/^p/i.test(String(x[I.jk]||''))?'P':'?';o.jk[jk]=(o.jk[jk]||0)+1;
       const u=umurKey(it>=0?tglLahir(x[it]):null,dt);o.umur[u]=(o.umur[u]||0)+1;
-      if(ia>=0){const al=String(x[ia]||'').trim();if(al&&!/^(-|tidak|tidak ada|tdk|no|none)$/i.test(al))for(const t of al.split(/[,;\/]+|\bdan\b/i).map(t=>t.trim().toLowerCase()).filter(Boolean))alg[t]=(alg[t]||0)+1}}}
-  return {out,alg:Object.entries(alg).map(([jenis,jumlah])=>({jenis,jumlah}))}}
+      if(ia>=0){const al=String(x[ia]||'').trim();if(al&&!/^(-|tidak|tidak ada|tdk|no|none)$/i.test(al)){const pr=pk[grpOf(x[I.k],g,b.rows)]==='kecil'?'kecil':'besar';for(const t of al.split(/[,;\/]+|\bdan\b/i).map(t=>t.trim().toLowerCase()).filter(Boolean)){const a=alg[t]=alg[t]||{jumlah:0,kecil:0,besar:0};a.jumlah++;a[pr]++}}}}}
+  return {out,alg:Object.entries(alg).map(([jenis,a])=>({jenis,jumlah:a.jumlah,kecil:a.kecil,besar:a.besar}))}}
 function pasSebaran(src,keys,n,jml){/* jumlah sebaran selalu = jumlah kelompok: kurang → '?', lebih → diperkecil proporsional */
   const o={};if(n<=jml){for(const k of keys)if(src[k])o[k]=src[k];if(jml>n)o['?']=(o['?']||0)+(jml-n);return o}
   if(!jml||!n)return o;const r=keys.filter(k=>src[k]).map(k=>{const x=src[k]*jml/n;return {k,v:Math.floor(x),f:x-Math.floor(x)}});let sisa=jml-r.reduce((a,x)=>a+x.v,0);r.sort((a,b)=>b.f-a.f).forEach(x=>{if(sisa>0){x.v++;sisa--}});
@@ -1573,7 +1577,7 @@ function pasSebaran(src,keys,n,jml){/* jumlah sebaran selalu = jumlah kelompok: 
 function paketHari2(si){const sh=M.sheets[0];const po=r=>{const m=sh.merges.find(x=>x[1]===8&&x[3]===8&&r>=x[0]&&r<=x[2]);return String(sh.cells['H'+(m?m[0]:r)]?.v||'').trim().toLowerCase()==='kecil'?'kecil':'besar'};
   const dt=si>0?dOf(si-1):new Date();const cl=v=>{v=String(v??'').trim();return v&&v!=='-'?v:''};
   const sek=blocks().map(b=>{const x=SINFO[b.nm]||{},pf=(typeof RD!=='undefined'&&RD&&RD[b.nm]&&RD[b.nm].prof)||{},kat=katOfName(b.nm)||'LAIN',npsn=/^\d{8}$/.test(cl(x.npsn))?cl(x.npsn):'';
-    const S=sebaranKel(b.nm,b,si,dt),o=si>0?(st.ov[si]||{}):{};
+    const S=sebaranKel(b.nm,b,si,dt,Object.fromEntries(b.rows.map(rw=>[rw.lb.toLowerCase(),po(rw.r)]))),o=si>0?(st.ov[si]||{}):{};
     const kel=b.rows.map(rw=>{const k=S.out[rw.lb.toLowerCase()]||{n:0,jk:{},umur:{}},jml=num(val(si,'F'+rw.r)),man=si>0?('MAN'+rw.r) in o:(st.man&&st.man[rw.r]!=null),rc=si>0?rinciHari(si,rw.r):rinciN(rw.r);
       const e={nama:rw.lb,porsi:po(rw.r),masuk:si>0?raw(si,'E'+rw.r)!==false:true,jumlah:jml,dasar:num(val(0,'F'+rw.r)),sumber:man?'manual':'rinci'};if(man)e.rinci=rc;
       
@@ -1902,7 +1906,7 @@ function inl(src){const c=src.cloneNode(true);const A=[src,...src.querySelectorA
   c.querySelectorAll('.sn').forEach(e=>{const b=e.querySelector('b'),x=e.querySelector('.snx');e.innerHTML=(b?'<b>'+esc(b.textContent)+'</b>':'')+(x?'<br><span style="font-size:7pt;color:#6B7280">'+esc(x.textContent)+'</span>':'')});
   c.querySelectorAll('table').forEach(t=>{t.setAttribute('style','border-collapse:collapse;width:100%;font-family:Calibri');t.setAttribute('border','1');t.setAttribute('cellspacing','0')});return c}
 function textCells(t){t.querySelectorAll('td').forEach(td=>{const r=td.dataset.r||'';if(/^E\d+$/.test(r)&&!td.closest('tr.rh')){const on=td.querySelector('.cb.on,input:checked');if(td.querySelector('.cb,input'))td.textContent=on?'Ya':'-'}
-  if(/^K\d+$/.test(r)){if(td.querySelector('.k2h'))td.textContent='Data Rinci / Surat Libur';else{const a=td.querySelector('.k2a'),b=td.querySelector('.k2b');td.textContent=(a?(a.querySelector('.ok')?'Ada':'Belum'):'')+(b&&/Libur/.test(b.textContent)?' | Libur'+(/Lihat/.test(b.textContent)?' (surat ada)':' (surat belum)'):'')}}
+  if(/^K\d+$/.test(r)){if(td.querySelector('.k2h'))td.textContent='Data Rinci / Surat Libur';else{const a=td.querySelector('.k2a'),b=td.querySelector('.k2b');td.textContent=(a?(a.querySelector('.ok')?'Ada':'Belum'):'')+(b&&/Libur/.test(b.textContent)?' | Libur'+(/Lihat/.test(b.textContent)?' (surat ada)':' (surat belum)'):'');const al=alergiTeksBaris(+r.slice(1),cur);if(al){td.textContent+='\n'+al;td.style.color='#b42318'}}}
   const sn=td.querySelector('.sn');if(sn){td.dataset.t=sn.querySelector('b').textContent+[...sn.querySelectorAll('.snx')].map(z=>'\n'+z.textContent).join('');td.textContent=td.dataset.t}})}
 async function docxHTML(title,sub,html,fn){const Z=await needZip();const zw=new Z.ZipWriter(new Z.BlobWriter('application/vnd.openxmlformats-officedocument.wordprocessingml.document'));const add=(n,t)=>zw.add(n,new Z.TextReader(t));
   const page=`<html><head><meta charset="utf-8"><style>body{font-family:Calibri;font-size:9pt}h1{font-size:14pt;margin:0}h2{font-size:11pt;margin:10pt 0 3pt;color:#4B2FA0}p.s{color:#6B7280;font-size:8pt;margin:0 0 6pt}td,th{font-family:Calibri}</style></head><body><h1>${esc(title)}</h1><p class="s">${esc(sub)}</p>${html}</body></html>`;
