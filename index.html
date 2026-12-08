@@ -686,7 +686,7 @@ td.stc{min-width:96px!important;width:96px;padding:2px 8px!important;text-align:
 #view td.sch{cursor:pointer}#view{overflow-anchor:none}#view td:focus,#view td.sel{outline:none!important}#view td.ed.sel{outline:2px solid var(--p)!important;outline-offset:-2px}
 @media(max-width:700px){#rinci .rtop{flex-wrap:wrap;gap:6px}#rinci .rtop>b{white-space:nowrap;flex:1 0 100%}#rinci .rtop .sp{display:none}#rinci .rtop button{flex:1 1 auto}}html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}button,td.sch,.cb{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #view td.sch.sel,#view td.sch:focus{outline:none!important;box-shadow:none!important}
-#hsBar{position:fixed;bottom:0;z-index:60;display:none;align-items:center;gap:6px;padding:5px 8px;background:rgba(255,255,255,.96);border-top:1px solid #dcd6f0;box-shadow:0 -2px 8px rgba(60,40,120,.08)}#hsBar.on{display:flex}#hsBar button{flex:none;width:30px;height:24px;border:1px solid #cfc6ef;border-radius:6px;background:#f4f1fd;color:#5b3fc4;font-size:12px;cursor:pointer}#hsBar .hsT{flex:1;overflow-x:auto;overflow-y:hidden;height:14px}#hsBar .hsI{height:1px}#hsBar .hsT::-webkit-scrollbar{height:12px}#hsBar .hsT::-webkit-scrollbar-thumb{background:#9b87e0;border-radius:6px}#hsBar .hsT::-webkit-scrollbar-track{background:#ece8fa;border-radius:6px}@media(max-width:760px){#hsBar{bottom:calc(58px + env(safe-area-inset-bottom))}}
+#hsBar{position:fixed;bottom:0;z-index:60;display:none;align-items:center;gap:6px;padding:5px 8px;background:rgba(255,255,255,.96);border-top:1px solid #dcd6f0;box-shadow:0 -2px 8px rgba(60,40,120,.08)}#hsBar.on{display:flex}#hsBar button{flex:none;width:30px;height:24px;border:1px solid #cfc6ef;border-radius:6px;background:#f4f1fd;color:#5b3fc4;font-size:12px;cursor:pointer}#hsBar .hsT{flex:1;overflow-x:auto;overflow-y:hidden;height:14px;cursor:grab}#hsBar .hsT:active{cursor:grabbing}#hsBar .hsI{height:1px}#hsBar .hsT::-webkit-scrollbar{height:12px}#hsBar .hsT::-webkit-scrollbar-thumb{background:#9b87e0;border-radius:6px}#hsBar .hsT::-webkit-scrollbar-track{background:#ece8fa;border-radius:6px}@media(max-width:760px){#hsBar{bottom:calc(58px + env(safe-area-inset-bottom))}}
 @media(max-width:800px){
 #snav{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;height:auto!important;min-height:0!important;display:flex!important;flex-direction:row!important;align-items:stretch!important;justify-content:space-between!important;gap:0!important;padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-right))!important;background:#fff!important;border-top:1px solid #E5E7EB!important;box-shadow:0 -4px 14px rgba(30,20,70,.07)!important;overflow:hidden!important;box-sizing:border-box!important;z-index:70!important}
 #snav::after{content:'';position:fixed;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom);background:#fff;z-index:-1}
@@ -1389,13 +1389,20 @@ function absenDlg(){if(!isAdmin()){toast('Masuk admin dulu');return}const nm=rSe
     $('abHari').onchange=e=>{si=+e.target.value;set=absList(nm,si);draw()};
     $('abQ').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;draw();const i=$('abQ');i.focus();i.setSelectionRange(p,p)};
     m.querySelectorAll('input[data-k]').forEach(c=>c.onchange=()=>{c.checked?set.delete(c.dataset.k):set.add(c.dataset.k);draw()});
-    {/* geser (drag) untuk mencentang / menghapus centang banyak nama sekaligus */
+    {/* geser (drag) untuk mencentang / menghapus centang banyak nama sekaligus — mouse & sentuh */
      const L=m.querySelector('#abL');let drg=null,hand=false;const lbl=el=>el&&el.closest?el.closest('#abL label'):null;
      const ap=c=>{if(!drg||drg.seen.has(c))return;drg.seen.add(c);c.checked=drg.on;drg.on?set.delete(c.dataset.k):set.add(c.dataset.k);const lb=c.closest('label');lb.style.color=drg.on?'':'#C0392B';lb.style.textDecoration=drg.on?'':'line-through';lb.style.background='#EEF4FF'};
-     if(L){L.addEventListener('click',e=>{if(hand&&lbl(e.target)){e.preventDefault();hand=false}},true);
-      L.addEventListener('pointerdown',e=>{const lb=lbl(e.target);if(!lb||e.button>0)return;if(e.pointerType!=='mouse'&&!e.target.matches('input[data-k]'))return;const c=lb.querySelector('input[data-k]');if(!c)return;e.preventDefault();hand=true;drg={on:!c.checked,seen:new Set(),y:e.clientY};ap(c);try{L.setPointerCapture(e.pointerId)}catch(x){}});
-      L.addEventListener('pointermove',e=>{if(!drg)return;e.preventDefault();const r=L.getBoundingClientRect();if(e.clientY>r.bottom-24)L.scrollTop+=12;else if(e.clientY<r.top+24)L.scrollTop-=12;const lb=lbl(document.elementFromPoint(e.clientX,e.clientY));if(lb){const c=lb.querySelector('input[data-k]');if(c)ap(c)}});
-      const end=()=>{if(!drg)return;const n=drg.seen.size;drg=null;draw();if(n>1)toast(n+' nama diubah sekaligus')};L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}}
+     const mulai=(el)=>{const lb=lbl(el);if(!lb)return false;const c=lb.querySelector('input[data-k]');if(!c)return false;hand=true;drg={on:!c.checked,seen:new Set()};ap(c);return true};
+     const lewat=(x,y)=>{if(!drg)return;const r=L.getBoundingClientRect();if(y>r.bottom-28)L.scrollTop+=14;else if(y<r.top+28)L.scrollTop-=14;const lb=lbl(document.elementFromPoint(x,y));if(lb){const c=lb.querySelector('input[data-k]');if(c)ap(c)}};
+     const end=()=>{if(!drg)return;const n=drg.seen.size;drg=null;draw();if(n>1)toast(n+' nama diubah sekaligus')};
+     if(L){L.addEventListener('click',e=>{if(hand&&lbl(e.target)){e.preventDefault();e.stopPropagation();hand=false}},true);
+      L.addEventListener('mousedown',e=>{if(e.button!==0)return;if(mulai(e.target))e.preventDefault()});
+      L.addEventListener('mouseover',e=>{if(drg&&(e.buttons&1))lewat(e.clientX,e.clientY)});
+      L.addEventListener('mousemove',e=>{if(drg&&(e.buttons&1))lewat(e.clientX,e.clientY)});
+      const mu=()=>{if(!document.body.contains(L)){document.removeEventListener('mouseup',mu);return}end()};document.addEventListener('mouseup',mu);
+      L.addEventListener('touchstart',e=>{if(!e.target.matches('input[data-k]'))return;if(mulai(e.target))e.preventDefault()},{passive:false});
+      L.addEventListener('touchmove',e=>{if(!drg)return;e.preventDefault();const p=e.touches[0];lewat(p.clientX,p.clientY)},{passive:false});
+      L.addEventListener('touchend',e=>{if(drg){e.preventDefault();end()}},{passive:false})}}
     m.querySelectorAll('[data-all]').forEach(bt=>bt.onclick=()=>{by[bt.dataset.all].forEach(r=>set.delete(r.key));draw()});
     $('abX').onclick=()=>m.remove();
     $('abOk').onclick=()=>{const old=absMap(nm,si),map={};set.forEach(k=>map[k]=old[k]||'Alpa');absSimpan(nm,si,map);try{(RD._log=RD._log||[]).unshift({t:new Date().toISOString(),sek:nm,aksi:'Absen '+sheetName(si),nama:set.size+' tidak hadir',alasan:''})}catch(e){}
@@ -2493,15 +2500,21 @@ try{const v=document.createElement('div');v.id='appVer';v.textContent='versi 27.
 window.addEventListener('error',e=>{try{toast('Error: '+(e.message||'')) }catch(_){}});window.addEventListener('unhandledrejection',e=>{try{toast('Error: '+((e.reason&&e.reason.message)||e.reason))}catch(_){}});
 /* --- Bilah geser ke samping (selalu terlihat) --- */
 (function(){const bar=document.createElement('div');bar.id='hsBar';bar.innerHTML='<button type="button" data-d="-1" aria-label="Geser kiri">◀</button><div class="hsT"><div class="hsI"></div></div><button type="button" data-d="1" aria-label="Geser kanan">▶</button>';document.body.appendChild(bar);
-  const T=bar.querySelector('.hsT'),I=bar.querySelector('.hsI');let tgt=null,lock=false;
+  const T=bar.querySelector('.hsT'),I=bar.querySelector('.hsI');let tgt=null,lock=false,drag=false;
   const vis=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
   function find(){const root=[document.getElementById('rinci'),document.getElementById('view')].find(e=>vis(e)&&!e.closest('.hide'));if(!root)return null;
     const tabs=[...root.querySelectorAll('table')].filter(vis).sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight);for(const t of tabs){let e=t;while(e&&e!==document.body){const cs=getComputedStyle(e);if(/(auto|scroll)/.test(cs.overflowX)&&e.scrollWidth>e.clientWidth+4)return e;e=e.parentElement}}return null}
   function upd(){const n=find();if(n!==tgt){tgt&&tgt.removeEventListener('scroll',fromT);tgt=n;tgt&&tgt.addEventListener('scroll',fromT,{passive:true})}
     if(!tgt){bar.classList.remove('on');return}const r=tgt.getBoundingClientRect();const show=r.bottom>window.innerHeight-10&&r.top<window.innerHeight-60;bar.classList.toggle('on',show);
-    if(show){bar.style.left=Math.max(0,r.left)+'px';bar.style.width=Math.min(r.width,window.innerWidth-Math.max(0,r.left))+'px';I.style.width=(T.clientWidth*tgt.scrollWidth/tgt.clientWidth)+'px';if(!lock)T.scrollLeft=tgt.scrollLeft*(T.scrollWidth-T.clientWidth)/Math.max(1,tgt.scrollWidth-tgt.clientWidth)}}
-  function fromT(){if(lock)return;T.scrollLeft=tgt.scrollLeft*(T.scrollWidth-T.clientWidth)/Math.max(1,tgt.scrollWidth-tgt.clientWidth)}
+    if(show){bar.style.left=Math.max(0,r.left)+'px';bar.style.width=Math.min(r.width,window.innerWidth-Math.max(0,r.left))+'px';I.style.width=(T.clientWidth*tgt.scrollWidth/tgt.clientWidth)+'px';if(!lock&&!drag)T.scrollLeft=tgt.scrollLeft*(T.scrollWidth-T.clientWidth)/Math.max(1,tgt.scrollWidth-tgt.clientWidth)}}
+  function fromT(){if(lock||drag)return;T.scrollLeft=tgt.scrollLeft*(T.scrollWidth-T.clientWidth)/Math.max(1,tgt.scrollWidth-tgt.clientWidth)}
   T.addEventListener('scroll',()=>{if(!tgt)return;lock=true;tgt.scrollLeft=T.scrollLeft*(tgt.scrollWidth-tgt.clientWidth)/Math.max(1,T.scrollWidth-T.clientWidth);requestAnimationFrame(()=>lock=false)},{passive:true});
   bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&tgt)tgt.scrollBy({left:+b.dataset.d*tgt.clientWidth*0.6,behavior:'smooth'})});
-  ['scroll','resize'].forEach(ev=>window.addEventListener(ev,upd,{passive:true,capture:true}));setInterval(upd,400);upd()})();
+  /* tarik bilah dengan kursor/jari: posisi kursor di bilah = posisi tabel */
+  const geser=e=>{if(!tgt)return;const r=T.getBoundingClientRect(),f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));lock=true;tgt.scrollLeft=f*(tgt.scrollWidth-tgt.clientWidth);T.scrollLeft=f*(T.scrollWidth-T.clientWidth)};
+  T.addEventListener('pointerdown',e=>{if(e.button>0||!tgt)return;drag=true;e.preventDefault();try{T.setPointerCapture(e.pointerId)}catch(x){}geser(e)});
+  T.addEventListener('pointermove',e=>{if(drag){e.preventDefault();geser(e)}});
+  const lepas=()=>{if(!drag)return;drag=false;requestAnimationFrame(()=>lock=false)};T.addEventListener('pointerup',lepas);T.addEventListener('pointercancel',lepas);
+  T.style.cursor='grab';T.style.touchAction='none';
+  ['scroll','resize'].forEach(ev=>window.addEventListener(ev,e=>{if(drag||(e.target&&e.target.closest&&e.target.closest('#hsBar')))return;upd()},{passive:true,capture:true}));setInterval(()=>{if(!drag)upd()},400);upd()})();
 </script></body></html>
