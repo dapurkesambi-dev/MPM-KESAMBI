@@ -775,7 +775,7 @@ html body .ksb:hover{background:#C0392B!important;color:#fff!important}
 <div class="fxb"><i id="ref">A1</i><b>fx</b><input id="fx" aria-label="Isi sel"></div>
 <div id="main"><aside id="sumbar"></aside><div id="view"></div></div>
 <div id="tabs" role="tablist"></div>
-<div id="rinci" class="hide"><div class="rtop"><button id="rBack" type="button" hidden></button><b>Data Rinci PM (BNBA)</b><span class="sp"></span><button id="rReload" type="button" title="Ambil data rinci terbaru dari server">⟳ Muat ulang data</button><button id="rAll" type="button">⬇ Unduh semua data rinci</button><button id="rBak" type="button">💾 Cadangan</button><button id="rRes" type="button">♻ Pulihkan</button><button id="rLog" type="button">Log aktivitas</button><button id="rImp" type="button" class="edonly">⬆ Impor Excel</button><input id="rFile" type="file" accept=".xlsx,.xls" hidden></div><div id="rbody"></div></div>
+<div id="rinci" class="hide"><div class="rtop"><button id="rBack" type="button" hidden></button><b>Data Rinci PM (BNBA)</b><span class="sp"></span><button id="rReload" type="button" title="Ambil data rinci terbaru dari server">⟳ Muat ulang data</button><button id="rAll" type="button">⬇ Unduh semua data rinci</button><button id="rBak" type="button">💾 Cadangan</button><button id="rRes" type="button">♻ Pulihkan</button><button id="rLog" type="button">Log aktivitas</button><button id="rHist" type="button" onclick="riwayatDlg()">↶ Riwayat & kembalikan</button><button id="rImp" type="button" class="edonly">⬆ Impor Excel</button><input id="rFile" type="file" accept=".xlsx,.xls" hidden></div><div id="rbody"></div></div>
 <div id="dlg" class="hide"><div><b>Masuk sebagai admin</b><p style="margin:6px 0 10px;font-size:12.5px;line-height:1.4">Masuk dengan akun Google yang sudah didaftarkan sebagai admin.</p><div id="gBtn" style="min-height:44px;padding:0;width:auto;background:none;border:0;box-shadow:none"></div><p id="gMsg" style="font-size:12px;color:#C0392B;margin:6px 0 8px"></p><button id="dlgX" type="button">Batal</button></div></div>
 <div id="ask" class="mdl hide"><div><h3></h3><p></p><select></select><textarea rows="3"></textarea><div class="mb"><button class="no" type="button">Batal</button><button class="ok" type="button">OK</button></div></div></div>
 <div id="logDlg" class="mdl hide"><div class="wide"><h3>Log aktivitas data rinci</h3><div id="logBody"></div><div class="mb"><button id="logX" class="ok" type="button">Tutup</button></div></div></div>
@@ -1011,7 +1011,9 @@ $('fx').addEventListener('keydown',e=>{if(e.key==='Enter'&&sel&&isAdmin()){const
 const setS=t=>{$('sync').textContent=t};
 let qt;function queue(){if(VWm==='arsip')return;if(VWm==='plan'){LV.rencana=LV.rencana||{};LV.rencana[VW]=JSON.parse(JSON.stringify(st.ov.slice(1)))}if(!API())try{localStorage.setItem('pm-st',JSON.stringify(liveSt()))}catch(e){}dirty=true;setS('Menyimpan…');clearTimeout(qt);qt=setTimeout(push,1200)}
 async function push(arsip){if(!API())return setS('Belum tersambung ke Google Sheet — perubahan hanya di perangkat ini');if(saving){qt=setTimeout(push,800);return}saving=true;dirty=false;
-  try{const r=await(await fetch(API(),{method:'POST',body:JSON.stringify({act:'savePM',token:pin,data:liveSt(),arsip})})).json();if(!r.ok)throw new Error(r.err);lastAt=r.at;setS('Tersimpan ke Google Sheet ✓ '+new Date().toLocaleTimeString('id-ID'))}
+  try{const r=await(await fetch(API(),{method:'POST',body:JSON.stringify({act:'savePM',token:pin,data:liveSt(),arsip,base:lastAt})})).json();
+    if(!r.ok&&r.err==='KONFLIK'){const pernah=lastAt>0;dirty=false;saving=false;clearTimeout(qt);terimaPM(r);setS('Data diperbarui dari server');if(pernah)bentrokDlg('Data sudah diubah admin lain','Sebelum perubahan Anda tersimpan, data di server sudah diubah dari perangkat lain'+(r.at?' (pukul '+new Date(r.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+')':'')+'. Supaya tidak saling menimpa, tampilan sekarang memakai <b>data terbaru dari server</b>. Perubahan terakhir Anda belum tersimpan — silakan ulangi bila masih perlu.');return}
+    if(!r.ok)throw new Error(r.err);lastAt=r.at;setS('Tersimpan ke Google Sheet ✓ '+new Date().toLocaleTimeString('id-ID'))}
   catch(e){dirty=true;setS('Gagal menyimpan: '+e.message);if(/SESI|PIN/.test(e.message)){logout();toast('Sesi admin berakhir, silakan masuk lagi')}}saving=false}
 async function pull(){if(!API()){setS('Mode contoh — belum tersambung ke Google Sheet');return}if(dirty||saving||VW)return;
   try{const r=await(await fetch(API())).json();if(!r.ok)throw new Error(r.err);if(r.data&&r.at!==lastAt){st=Object.assign({senin:'2026-11-23',ov:M.sheets.map(()=>({})),bl:{}},r.data);while(st.ov.length<M.sheets.length)st.ov.push({});lastAt=r.at;rollover();applyStructure();if(!document.querySelector('.inl'))render()}
@@ -1107,6 +1109,40 @@ function ensAlergi(d){if(!d||!d.sh||d.b3)return d;
 for(const k in RD)if(k[0]!=='_')ensAlergi(normRD(RD[k]));
 try{const D0=window.RINCI_DEMO||{};if(RD)for(const n in D0){if(RD[n]&&RD[n].prof&&D0[n].prof){for(const k in D0[n].prof)if(!RD[n].prof[k])RD[n].prof[k]=D0[n].prof[k]}}}catch(e){}
 const saveRD=()=>{if(API()){clearTimeout(saveRD._t);saveRD._t=setTimeout(pushRinci,1200);return}try{localStorage.setItem('pm-rinci4',JSON.stringify(RD))}catch(e){toast('Penyimpanan perangkat penuh')}};
+/* ===== SINKRON AMAN antar admin: cegah data lama menimpa data terbaru + riwayat ===== */
+const hsh=t=>{t=String(t==null?'':t);let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return h.toString(16)+'_'+t.length};
+function terimaPM(r){st=Object.assign({senin:'2026-11-23',ov:M.sheets.map(()=>({})),bl:{}},r.data||{});while(st.ov.length<M.sheets.length)st.ov.push({});lastAt=r.at||0;
+  try{rollover();applyStructure()}catch(e){}try{clearCache()}catch(e){}render()}
+function bentrokDlg(judul,isi){let d=$('bkDlg');if(!d){d=document.createElement('div');d.id='bkDlg';d.className='modal';d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(30,20,40,.45);display:flex;align-items:center;justify-content:center;padding:16px';document.body.appendChild(d)}
+  d.innerHTML=`<div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:18px 18px 14px;font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif;color:#1f2937;box-shadow:0 10px 30px rgba(0,0,0,.2)"><b style="font-size:15px">${judul}</b><p style="margin:8px 0 14px">${isi}</p><div style="text-align:right"><button type="button" style="border:0;border-radius:8px;background:#6b5b8c;color:#fff;font:600 13px system-ui;padding:9px 16px">Mengerti</button></div></div>`;
+  d.style.display='flex';d.querySelector('button').onclick=()=>{d.style.display='none'}}
+function gabungLog(srv,lok,base){const kb=new Set((base||[]).map(x=>JSON.stringify(x))),ks=new Set((srv||[]).map(x=>JSON.stringify(x)));const baru=(lok||[]).filter(x=>!kb.has(JSON.stringify(x))&&!ks.has(JSON.stringify(x)));return (srv||[]).concat(baru).sort((a,b)=>(b.t||0)-(a.t||0))}
+function gabungAbs(srv,lok,base){const o=JSON.parse(JSON.stringify(srv||{}));lok=lok||{};base=base||{};const ds=new Set([...Object.keys(lok),...Object.keys(base)]);
+  for(const d of ds){const L=lok[d]||{},B=base[d]||{};for(const nm of new Set([...Object.keys(L),...Object.keys(B)])){if(JSON.stringify(L[nm])===JSON.stringify(B[nm]))continue;o[d]=o[d]||{};if(L[nm]===undefined)delete o[d][nm];else o[d][nm]=L[nm];if(!Object.keys(o[d]).length)delete o[d]}}return o}
+async function segarkan(alasan){if(!API())return;try{if(!dirty&&!saving){const r=await(await fetch(API()+(API().includes('?')?'&':'?')+'t='+Date.now())).json();if(r.ok&&r.data&&r.at!==lastAt)terimaPM(r)}}catch(e){}
+  try{if(pin&&!rdBusy){let ada=false;for(const k in RD)if(RDJ[k]!==JSON.stringify(RD[k])){ada=true;break}if(!ada)await loadRinci()}}catch(e){}}
+let _hilang=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')_hilang=Date.now();else if(Date.now()-_hilang>15000)segarkan('kembali')});
+window.addEventListener('pageshow',e=>{if(e.persisted)segarkan('pageshow')});
+/* riwayat perubahan */
+async function riwayatDlg(){if(!API())return toast('Belum tersambung ke Google Sheet');if(!pin)return toast('Masuk admin dulu untuk melihat riwayat');
+  let d=$('rwDlg');if(!d){d=document.createElement('div');d.id='rwDlg';d.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(30,20,40,.45);display:flex;align-items:center;justify-content:center;padding:12px';document.body.appendChild(d)}
+  const box=(h)=>{d.innerHTML=`<div style="background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:88vh;display:flex;flex-direction:column;font:13px/1.4 'IBM Plex Sans',system-ui,sans-serif;color:#1f2937;box-shadow:0 10px 30px rgba(0,0,0,.2)"><div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #ece6f2"><b style="font-size:15px">Riwayat perubahan</b><button type="button" data-x style="border:0;background:#f4effa;border-radius:8px;padding:6px 12px;font:600 12px system-ui">Tutup</button></div><div style="overflow:auto;padding:8px 12px 12px">${h}</div></div>`;d.style.display='flex';d.querySelector('[data-x]').onclick=()=>{d.style.display='none'}};
+  box('<p style="padding:16px;color:#7a7486">Memuat riwayat…</p>');
+  try{const r=await(await fetch(API(),{method:'POST',body:JSON.stringify({act:'histList',token:pin,n:100})})).json();if(!r.ok)throw new Error(r.err);
+    const fm=t=>{const x=new Date(t);return x.toLocaleDateString('id-ID',{weekday:'short',day:'2-digit',month:'short'})+' '+x.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})};
+    box(`<p style="margin:4px 4px 10px;color:#5b5568;font-size:12px">Setiap kali data disimpan, keadaan <b>sebelumnya</b> dicatat di sini. Tekan <b>Kembalikan</b> untuk memulihkan data seperti sebelum perubahan itu. Pemulihan juga dicatat, jadi bisa dibatalkan lagi.</p>`+
+      (r.list.length?r.list.map(x=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid #f3eff6"><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(fm(x.t))} · <span style="color:${x.jenis==='PM'?'#6b5b8c':'#1e6b3a'}">${x.jenis==='PM'?'Data PM':'Data rinci'}</span></div><div style="color:#5b5568;font-size:12px">${esc(x.ket||'')}</div><div style="color:#9a94a6;font-size:11px">oleh ${esc(String(x.email||'-').split('@')[0])}</div></div><button type="button" data-rs="${esc(x.id)}" data-ket="${esc(fm(x.t))}" style="flex:0 0 auto;border:1px solid #f6b9a1;background:#fbd3c2;color:#6b2a12;border-radius:8px;padding:6px 10px;font:600 12px system-ui">Kembalikan</button></div>`).join(''):'<p style="padding:16px;color:#7a7486">Belum ada riwayat. Riwayat mulai tercatat setelah pembaruan ini dipasang.</p>'));
+    d.onclick=async e=>{const b=e.target.closest('[data-rs]');if(!b)return;
+      if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Yakin? Ketuk lagi';b.style.background='#c0392b';b.style.color='#fff';return}
+      b.disabled=true;b.textContent='Memulihkan…';
+      try{const q=await(await fetch(API(),{method:'POST',body:JSON.stringify({act:'histRestore',token:pin,id:b.dataset.rs})})).json();if(!q.ok)throw new Error(q.err);
+        if(q.jenis==='PM')terimaPM(q);else{RD[q.kunci]=JSON.parse(q.isi);RDJ[q.kunci]=q.isi;try{syncPM(q.kunci)}catch(e){}try{clearCache()}catch(e){}try{if(!$('rinci').classList.contains('hide'))rRender()}catch(e){}render()}
+        toast('Data dikembalikan ke keadaan sebelum '+b.dataset.ket);riwayatDlg()}
+      catch(err){b.disabled=false;b.textContent='Kembalikan';toast('Gagal memulihkan: '+err.message)}}}
+  catch(e){box('<p style="padding:16px;color:#c0392b">Gagal memuat riwayat: '+esc(e.message)+'</p><p style="padding:0 16px;color:#7a7486;font-size:12px">Pastikan Code.gs terbaru sudah dipasang (Kelola penerapan → Versi baru).</p>')}}
+
+window.riwayatDlg=riwayatDlg;
+setTimeout(()=>{const ad=$('admin');if(!ad||$('histNav'))return;const b=document.createElement('button');b.id='histNav';b.type='button';b.className='ni';b.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Riwayat</span>';b.onclick=()=>{if(!pin){toast('Masuk admin dulu untuk melihat riwayat');return}riwayatDlg()};const hb=$('hpBtn');ad.parentNode.insertBefore(b,hb&&hb.parentNode===ad.parentNode?hb:ad)},0);
 /* --- sinkron Data Rinci ke server (khusus admin, tidak disimpan di perangkat) --- */
 let RDJ={},rdBusy=false;
 async function loadRinci(){if(!API()||!pin)return;setS('Memuat data rinci dari server…');
@@ -1117,7 +1153,15 @@ async function loadRinci(){if(!API()||!pin)return;setS('Memuat data rinci dari s
 async function pushRinci(pulih){if(!API()||!pin)return;if(rdBusy){clearTimeout(saveRD._t);saveRD._t=setTimeout(pushRinci,800);return}
   const items={},del=[];for(const k in RD){const j=JSON.stringify(RD[k]);if(RDJ[k]!==j)items[k]=j}for(const k in RDJ)if(!(k in RD))del.push(k);
   if(!Object.keys(items).length&&!del.length)return;rdBusy=true;setS('Menyimpan data rinci…');
-  try{const r=await(await fetch(API(),{method:'POST',body:JSON.stringify({act:'rinciSave',token:pin,items,del,pulih:!!pulih})})).json();if(!r.ok)throw new Error(r.err);
+  const base={};for(const k of [...Object.keys(items),...del])base[k]=hsh(RDJ[k]);
+  try{const r=await(await fetch(API(),{method:'POST',body:JSON.stringify({act:'rinciSave',token:pin,items,del,pulih:!!pulih,base})})).json();
+    if(!r.ok&&r.err==='KONFLIK'){let sek=[],ulang=false;for(const k in r.items){const sv=r.items[k],so=sv==null?null:JSON.parse(sv),bs=RDJ[k]?JSON.parse(RDJ[k]):null;
+        if(k==='_log'){RD._log=gabungLog(so,RD._log,bs);ulang=true}else if(k==='_abs'){RD._abs=gabungAbs(so,RD._abs,bs);ulang=true}else{if(so==null)delete RD[k];else RD[k]=so;sek.push(k)}
+        if(sv==null)delete RDJ[k];else RDJ[k]=sv}
+      rdBusy=false;try{clearCache()}catch(e){}try{for(const k of sek)syncPM(k)}catch(e){}try{if(!$('rinci').classList.contains('hide'))rRender()}catch(e){}render();
+      if(sek.length)bentrokDlg('Data rinci sudah diubah admin lain','Data rinci <b>'+sek.map(esc).join(', ')+'</b> sudah diubah dari perangkat lain sebelum perubahan Anda tersimpan. Tampilan sekarang memakai data terbaru dari server — silakan ulangi perubahan Anda bila masih perlu.');
+      if(ulang||Object.keys(items).some(k=>!(k in r.items)))setTimeout(()=>pushRinci(pulih),300);return}
+    if(!r.ok)throw new Error(r.err);
     Object.assign(RDJ,items);del.forEach(k=>delete RDJ[k]);setS('Data rinci tersimpan di server ✓ '+new Date().toLocaleTimeString('id-ID'))}
   catch(e){setS('Gagal menyimpan data rinci: '+e.message);if(/SESI/.test(e.message))logout()}rdBusy=false}
 if(API()&&pin)setTimeout(loadRinci,300);
@@ -1438,7 +1482,7 @@ $('rbody').addEventListener('input',e=>{if(e.target.id==='rQ'){rQ=e.target.value
 $('rLog').onclick=()=>{const L=RD._log||[];const fmtT=t=>{const d=new Date(t);return d.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})};
   $('logBody').innerHTML=L.length?`<table><tr><th>Waktu</th><th>Sekolah/Pos</th><th>Aksi</th><th>Nama</th><th>Alasan / keterangan</th></tr>${L.map(x=>`<tr class="${x.aksi==='Hapus'?'del':''}"><td>${fmtT(x.t)}</td><td>${esc(x.sek)}</td><td>${esc(x.aksi)}</td><td>${esc(x.nama)}</td><td>${esc(x.alasan)}</td></tr>`).join('')}</table>`:'<p>Belum ada aktivitas.</p>';$('logDlg').classList.remove('hide')};
 $('logX').onclick=()=>$('logDlg').classList.add('hide');
-function setEdit(v){rEdit=v;CHK.clear();$('rinci').classList.toggle('editing',v);rRender();if(v)toast('Mode edit aktif — semua perubahan tercatat di Log aktivitas')}
+async function setEdit(v){if(v&&API()&&pin){setS('Memeriksa data terbaru sebelum edit…');await segarkan('edit')}rEdit=v;CHK.clear();$('rinci').classList.toggle('editing',v);rRender();if(v)toast('Mode edit aktif — data sudah yang terbaru dari server')}
 let rkS=null;
 function openRekap(){if(!$('rinci').classList.contains('hide'))closeRinci();if(rkS==null)rkS=cur;$('rekap').classList.remove('hide');document.body.classList.add('rekap-on');try{rkRender()}catch(e){console.error(e);$('rkBody').innerHTML='<div style="padding:20px;color:#B4233F;font:13px Calibri">Rekap gagal dimuat: '+esc(String(e&&e.stack||e)).slice(0,600)+'</div>'}}
 function closeRekap(){$('rekap').classList.add('hide');document.body.classList.remove('rekap-on')}
@@ -1776,7 +1820,7 @@ body.hp #hpv{padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-
   function viewMenu(){const ps=document.getElementById('perSel');const it=(k,i,bg,l,s,lk)=>`<button class="xit${lk&&!pin?' lk':''}" data-mn="${k}"><i style="background:${bg}">${i}</i>${l}${s?`<small>${s}</small>`:''}</button>`;
     return `<div class="xh"><div class="xt1"><b>Menu · Manajemen PM</b><small>${pin?'🔓 admin':'tamu'}</small></div></div>
       <div class="xwk"><div>Minggu aktif<br><b>${esc(rgTxt(st.senin))}</b></div>${ps?`<select data-wk>${ps.innerHTML}</select>`:''}</div>
-      <div class="xsec">DATA</div><div class="xgr">${it('rk','📊','#eef2ff','Rekap','seminggu')}${it('pm','📋','#fff1ea','Data PM','per hari')}${it('ri','👥','#ecfdf5','Data Rinci','',1)}${it('absen','✅','#fff7ed','Absen','harian',1)}${it('kpm','🏫','#eef2ff','Tambah KPM','',1)}${it('rinciL','✏️','#f3e8ff','Ubah data','rinci',1)}${it('reload','⟳','#f1f5f9','Muat ulang','data')}${it('laptop','💻','#f1f5f9','Mode laptop','')}</div>
+      <div class="xsec">DATA</div><div class="xgr">${it('rk','📊','#eef2ff','Rekap','seminggu')}${it('pm','📋','#fff1ea','Data PM','per hari')}${it('ri','👥','#ecfdf5','Data Rinci','',1)}${it('absen','✅','#fff7ed','Absen','harian',1)}${it('kpm','🏫','#eef2ff','Tambah KPM','',1)}${it('rinciL','✏️','#f3e8ff','Ubah data','rinci',1)}${it('hist','↶','#fff7ed','Riwayat','& kembalikan',1)}${it('reload','⟳','#f1f5f9','Muat ulang','data')}${it('laptop','💻','#f1f5f9','Mode laptop','')}</div>
       <div class="xsec">LAPORAN &amp; UNDUH</div><div class="xgr">${it('tarik','✍️','#fbd3c2','Tarik data','',1)}${it('pdf','📄','#fff1ea','PDF harian','')}${it('pdfm','📚','#fff1ea','PDF mingguan','')}${it('xls','📊','#ecfdf5','Excel','')}${it('doc','📝','#eef2ff','Word','')}${it('drive','🗂','#f0fdf4','Rekap','ke Drive',1)}${it('wa','💬','#ecfdf5','Ringkasan','WhatsApp')}</div>
       <div class="xsec">APLIKASI TERHUBUNG</div><div class="xgr">${it('bast','🚚','#eef2ff','Generator','BAST')}</div>
       <div class="xsec">AKUN</div><div class="xgr">${it('adm',pin?'🚪':'🔐',pin?'#fef2f2':'#f1f5f9',pin?'Keluar':'Masuk',pin?'admin':'admin')}</div><div style="height:12px"></div>`}
@@ -1798,6 +1842,7 @@ body.hp #hpv{padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-
     else if(k==='wa'){toast('Kirim ke WhatsApp lewat Tarik data harian, supaya PDF ikut terekap di Google Drive');tarikDlg()}
     else if(k==='bast')window.open('https://bastkesambi.netlify.app/','_blank','noopener');
     else if(k==='reload')location.reload();
+    else if(k==='hist'){if(!pin)return $('admin').click();riwayatDlg()}
     else if(k==='laptop')keLaptop();
     else if(k==='absen'){if(!pin)return $('admin').click();keLaptop(()=>{$('rinciBtn').click();setTimeout(()=>{try{absenDlg()}catch(e){}},400)})}
     else if(k==='kpm'){if(!pin)return $('admin').click();keLaptop(()=>$('kpmBtn').click())}
@@ -2461,7 +2506,7 @@ async function delKPM(nm){const b=blocks().find(x=>x.nm===nm);if(!b)return;const
 $('kpmBtn').onclick=openKPM;
 
 try{if(!API()){const L=JSON.parse(localStorage.getItem('pm-st')||'null');if(L&&L.ov){st=Object.assign(st,L);while(st.ov.length<M.sheets.length)st.ov.push({})}}}catch(e){}
-if(rollover()){try{localStorage.setItem('pm-st',JSON.stringify(st))}catch(e){};if(pin)queue()}
+if(!API()&&rollover()){try{localStorage.setItem('pm-st',JSON.stringify(st))}catch(e){}}
 {const t=new Date(todayJ()+'T00:00:00').getDay();if(t>=1&&t<=5&&iso(dOf(t-1))===todayJ())cur=t}
 applyStructure();
 for(const nm in RD)if(nm[0]!=='_'&&RD[nm]&&RD[nm].sh)syncPM(nm,1);
