@@ -1380,7 +1380,7 @@ function absenDlg(){if(!isAdmin()){toast('Masuk admin dulu');return}const nm=rSe
     m.innerHTML=`<div style="width:min(720px,95vw);max-height:92vh;display:flex;flex-direction:column"><h3>📋 Absen harian — ${esc(nm)}</h3>
      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><select id="abHari">${[1,2,3,4,5].map(i=>`<option value="${i}"${i===si?' selected':''}>${esc(sheetName(i))}</option>`).join('')}</select>
      <input id="abQ" placeholder="Cari nama…" value="${esc(q)}" style="flex:1;min-width:160px"><b style="color:#C0392B">${set.size} tidak hadir</b></div>
-     <p style="margin:0 0 8px;font-size:12.5px">Hilangkan centang untuk yang <b>tidak hadir / tidak makan</b> di hari itu. Daftar nama di Data Rinci <b>tidak berubah</b>, dan hari lain tidak terpengaruh.</p>
+     <p style="margin:0 0 8px;font-size:12.5px">Hilangkan centang untuk yang <b>tidak hadir / tidak makan</b> di hari itu. <b>Tip:</b> tekan lalu <b>geser</b> di kotak centang untuk mengubah banyak nama sekaligus. Daftar nama di Data Rinci <b>tidak berubah</b>, dan hari lain tidak terpengaruh.</p>
      <div id="abL" style="overflow:auto;flex:1;border:1px solid #dde3ea;border-radius:8px;padding:6px 10px">${Object.keys(by).map(k=>{const L=by[k].filter(r=>!Q||r.nama.toUpperCase().includes(Q));if(!L.length)return '';const off=by[k].filter(r=>set.has(r.key)).length;
        return `<div style="margin:6px 0"><div style="font-weight:700;display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:3px 0"><span>${esc(k)} · hadir ${by[k].length-off} dari ${by[k].length}</span><span><button type="button" class="fbtn" data-all="${esc(k)}" data-v="1">Semua hadir</button></span></div>
        ${L.map(r=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 2px;${set.has(r.key)?'color:#C0392B;text-decoration:line-through':''}"><input type="checkbox" data-k="${esc(r.key)}"${set.has(r.key)?'':' checked'}> ${esc(r.nama)}</label>`).join('')}</div>`}).join('')}</div>
@@ -1389,6 +1389,13 @@ function absenDlg(){if(!isAdmin()){toast('Masuk admin dulu');return}const nm=rSe
     $('abHari').onchange=e=>{si=+e.target.value;set=absList(nm,si);draw()};
     $('abQ').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;draw();const i=$('abQ');i.focus();i.setSelectionRange(p,p)};
     m.querySelectorAll('input[data-k]').forEach(c=>c.onchange=()=>{c.checked?set.delete(c.dataset.k):set.add(c.dataset.k);draw()});
+    {/* geser (drag) untuk mencentang / menghapus centang banyak nama sekaligus */
+     const L=m.querySelector('#abL');let drg=null,hand=false;const lbl=el=>el&&el.closest?el.closest('#abL label'):null;
+     const ap=c=>{if(!drg||drg.seen.has(c))return;drg.seen.add(c);c.checked=drg.on;drg.on?set.delete(c.dataset.k):set.add(c.dataset.k);const lb=c.closest('label');lb.style.color=drg.on?'':'#C0392B';lb.style.textDecoration=drg.on?'':'line-through';lb.style.background='#EEF4FF'};
+     if(L){L.addEventListener('click',e=>{if(hand&&lbl(e.target)){e.preventDefault();hand=false}},true);
+      L.addEventListener('pointerdown',e=>{const lb=lbl(e.target);if(!lb||e.button>0)return;if(e.pointerType!=='mouse'&&!e.target.matches('input[data-k]'))return;const c=lb.querySelector('input[data-k]');if(!c)return;e.preventDefault();hand=true;drg={on:!c.checked,seen:new Set(),y:e.clientY};ap(c);try{L.setPointerCapture(e.pointerId)}catch(x){}});
+      L.addEventListener('pointermove',e=>{if(!drg)return;e.preventDefault();const r=L.getBoundingClientRect();if(e.clientY>r.bottom-24)L.scrollTop+=12;else if(e.clientY<r.top+24)L.scrollTop-=12;const lb=lbl(document.elementFromPoint(e.clientX,e.clientY));if(lb){const c=lb.querySelector('input[data-k]');if(c)ap(c)}});
+      const end=()=>{if(!drg)return;const n=drg.seen.size;drg=null;draw();if(n>1)toast(n+' nama diubah sekaligus')};L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}}
     m.querySelectorAll('[data-all]').forEach(bt=>bt.onclick=()=>{by[bt.dataset.all].forEach(r=>set.delete(r.key));draw()});
     $('abX').onclick=()=>m.remove();
     $('abOk').onclick=()=>{const old=absMap(nm,si),map={};set.forEach(k=>map[k]=old[k]||'Alpa');absSimpan(nm,si,map);try{(RD._log=RD._log||[]).unshift({t:new Date().toISOString(),sek:nm,aksi:'Absen '+sheetName(si),nama:set.size+' tidak hadir',alasan:''})}catch(e){}
@@ -1538,7 +1545,7 @@ function alergiTeksBaris(r,si){try{const sh=M.sheets[0],b=blocks().find(x=>x.row
   const po=rr=>{const m=sh.merges.find(x=>x[1]===8&&x[3]===8&&rr>=x[0]&&rr<=x[2]);return String(sh.cells['H'+(m?m[0]:rr)]?.v||'').trim().toLowerCase()==='kecil'?'kecil':'besar'};
   const S=sebaranKel(b.nm,b,si,si>0?dOf(si-1):new Date(),Object.fromEntries(b.rows.map(rw=>[rw.lb.toLowerCase(),po(rw.r)])));
   if(!S.alg.length)return '';return 'ALERGI '+S.alg.reduce((a,x)=>a+x.jumlah,0)+' org: '+S.alg.map(x=>x.jenis+' '+x.jumlah+' ('+[x.kecil?'kecil '+x.kecil:'',x.besar?'besar '+x.besar:''].filter(Boolean).join(', ')+')').join('; ')}catch(e){return ''}}
-async function pmPDF(fn,D){await ensureRD();const J=await needPDF(true);const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
+async function pmPDF(fn,D){await ensureRD();const J=await needPDF(true);try{deco()}catch(e){}const t=document.querySelector('#view table');if(!t)throw new Error('Tabel belum tampil');
   const host=document.createElement('div');host.id='view';host.style.cssText='position:absolute;left:-30000px;top:0;width:1250px';for(const[k,v]of[['height','auto'],['overflow','visible']])host.style.setProperty(k,v,'important');
   const c=t.cloneNode(true);c.style.setProperty('width','1250px','important');
   await needH2C();const KIMG={};{host.appendChild(c);document.body.appendChild(host);await new Promise(r=>setTimeout(r,50));/* cepat: lencana Data Rinci/Surat Libur ditulis sebagai teks, bukan gambar per sel */host.remove();host.innerHTML=''}
@@ -1951,6 +1958,8 @@ async function docxHTML(title,sub,html,fn){const Z=await needZip();const zw=new 
 #hdlg .hact .hwa{padding:13px!important;font-size:15.5px!important;border-radius:12px!important}
 #hdlg .hact .h2{grid-template-columns:1fr 1fr!important;gap:8px!important}
 #hdlg .hact button:not(.hwa){padding:9px!important;font-size:13.5px!important;border-radius:10px!important}
+
+#abL label{user-select:none;-webkit-user-select:none;border-radius:6px;cursor:pointer}#abL label:hover{background:#F5F8FC}#abL input[data-k]{touch-action:none;width:18px;height:18px;cursor:pointer}
 </style></head><body><h1>${esc(title)}</h1><p class="s">${esc(sub)}</p>${html}</body></html>`;
   await add('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="html" ContentType="text/html"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
   await add('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
