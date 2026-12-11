@@ -892,7 +892,7 @@ function perBar(){const L=liveSt(),tm=monOf(todayJ()),ws=new Set([...Object.keys
   const arr=[...ws].sort(),cs=st.senin,i=arr.indexOf(cs),m=VWm||'live';
   const tag=s=>s<L.senin?'Arsip':s===L.senin?'Minggu berjalan':'Rencana';
   return `<button class="pnav" data-wk="${arr[i-1]||''}" ${i>0?'':'disabled'}>‹</button><select id="perSel">${arr.map(s=>`<option value="${s}"${s===cs?' selected':''}>${rgTxt(s)} · ${tag(s)}${s<L.senin&&!(L.arsip||{})[s]?' (kosong)':''}</option>`).join('')}</select><button class="pnav" data-wk="${arr[i+1]||''}" ${i<arr.length-1?'':'disabled'}>›</button>
-  <span class="pbadge ${m}">${m==='arsip'?'🔒 Arsip — hanya lihat':m==='plan'?'📝 Rencana produksi':'● Minggu berjalan'}</span>${VW?`<button class="pnav now" data-wk="${L.senin}">Kembali ke minggu ini</button>`:''}<button class="pnav pdl" id="pmDl">⬇ Unduh</button><button class="pnav pdl" id="pmTarik" title="Tarik data harian: tanda tangan petugas, PDF, arsip Drive, ringkasan WA">🖊 Tarik data harian</button>${isAdmin0()&&cur>0&&m!=='arsip'?'<button class="pnav pdl" id="pmCopy" title="Salin centang, jumlah manual & absen hari ini ke hari lain">⧉ Salin ke hari lain</button>':''}${isAdmin0()?'<button class="pnav pdl" id="pmCopyW" title="Salin data PM (centang & jumlah) minggu yang sedang dibuka ke minggu lain">⧉ Salin ke minggu lain</button>':''}${lewat()?(terkunci()?`<span class="pkunci">🔒 Hari sudah lewat · terkunci${pin?' <button class="pnav" id="pmBuka">Buka kunci</button>':''}</span>`:`<span class="pkunci buka">🔓 Kunci dibuka <button class="pnav" id="pmKunci">Kunci lagi</button></span>`):''}<span class="ptoday">Hari ini: ${tglTxt(new Date(todayJ()+'T00:00:00'))}</span>`}
+  <span class="pbadge ${m}">${m==='arsip'?'🔒 Arsip — hanya lihat':m==='plan'?'📝 Rencana produksi':'● Minggu berjalan'}</span>${VW?`<button class="pnav now" data-wk="${L.senin}">Kembali ke minggu ini</button>`:''}<button class="pnav pdl" id="pmDl">⬇ Unduh</button><button class="pnav pdl" id="pmTarik" title="Tarik data harian/mingguan: PDF atau Excel, tanda tangan petugas, arsip Drive, ringkasan WA">🖊 Tarik data</button>${isAdmin0()&&cur>0&&m!=='arsip'?'<button class="pnav pdl" id="pmCopy" title="Salin centang, jumlah manual & absen hari ini ke hari lain">⧉ Salin ke hari lain</button>':''}${isAdmin0()?'<button class="pnav pdl" id="pmCopyW" title="Salin data PM (centang & jumlah) minggu yang sedang dibuka ke minggu lain">⧉ Salin ke minggu lain</button>':''}${lewat()?(terkunci()?`<span class="pkunci">🔒 Hari sudah lewat · terkunci${pin?' <button class="pnav" id="pmBuka">Buka kunci</button>':''}</span>`:`<span class="pkunci buka">🔓 Kunci dibuka <button class="pnav" id="pmKunci">Kunci lagi</button></span>`):''}<span class="ptoday">Hari ini: ${tglTxt(new Date(todayJ()+'T00:00:00'))}</span>`}
 
 function sheetName(i){if(i===0)return 'DATA BASE';return `${HARI[i-1]} ${tglTxt(dOf(i-1))}`}
 function titleCell(i){if(i===0){const a=dOf(0),b=dOf(4);return a.getMonth()===b.getMonth()?`DATA PM ${a.getDate()}-${b.getDate()} ${BLN[a.getMonth()]} ${a.getFullYear()}`:`DATA PM ${a.getDate()} ${BLN[a.getMonth()]} - ${b.getDate()} ${BLN[b.getMonth()]} ${b.getFullYear()}`}return 'DATA PM '+tglTxt(dOf(i-1))}
@@ -1959,44 +1959,78 @@ body.hp #hpv{padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-
 })();
 
 function tarikDlg(){if(!isAdmin0()){toast('Masuk admin dulu untuk menarik data');$('admin').click();return}
+  /* TARIK-SEDERHANA (11 Des 2026): harian / mingguan, PDF / Excel */
   let sv={};try{sv=JSON.parse(localStorage.getItem('pm-ptg')||'{}')}catch(e){}
-  const LST=window._tLast;const def=LST?LST.si:cur>0?cur:(()=>{const t=new Date(todayJ()+'T00:00:00').getDay();return t>=1&&t<=5?t:1})();if(LST){sv={...sv,nama:LST.nama,jab:LST.jab}}
+  const LST=window._tLast;const def=LST&&LST.si?LST.si:cur>0?cur:(()=>{const t=new Date(todayJ()+'T00:00:00').getDay();return t>=1&&t<=5?t:1})();if(LST){sv={...sv,nama:LST.nama,jab:LST.jab}}
+  let per=(LST&&LST.per)||sv.per||'hari',fmt=(LST&&LST.fmt)||sv.fmt||'pdf';
   document.querySelectorAll('#tdlg').forEach(x=>x.remove());const m=document.createElement('div');m.id='tdlg';m.className='mdl';
-  m.innerHTML=`<div style="width:min(560px,94vw);max-height:92vh;overflow:auto"><h3>Tarik data PM harian</h3>
-  <div class="tcek"><b>⚠ Periksa kembali data sebelum menarik.</b><br>PDF hasil tarikan otomatis <b>diunggah ke Google Drive dan direkap</b>. Agen Rekap selalu mengambil <b>file TERBARU</b>. Kalau nanti ada data yang salah, perbaiki dulu di MPM lalu <b>tarik ulang</b> — file lama otomatis diberi label ARSIP.
-  <label><input type="checkbox" id="tCek"> Saya sudah memeriksa jumlah PM, libur, absen, dan alergi hari ini.</label></div>
-  <div class="kf"><label class="w">Hari<select id="tHari">${[1,2,3,4,5].map(i=>`<option value="${i}"${i===def?' selected':''}>${esc(sheetName(i))}</option>`).join('')}</select></label>
-  <label>Nama admin<input id="tNm" value="${esc(sv.nama||'')}" placeholder="Nama lengkap"></label><label>Jabatan<input id="tJab" value="${esc(sv.jab||'Admin SPPG')}"></label></div>
-  <p style="margin:10px 0 4px;font-weight:600">Tanda tangan admin</p>
-  <canvas id="tCv" style="width:100%;height:150px;border:1.5px dashed #9aa6b5;border-radius:8px;background:#fff;touch-action:none;display:block"></canvas>
-  <div style="display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap"><button type="button" class="fbtn" id="tClr">Hapus</button><button type="button" class="fbtn" id="tGal">🖼 Ambil dari galeri</button>${sv.ttd?'<button type="button" class="fbtn" id="tOld">↺ Pakai tanda tangan terakhir</button>':''}<input type="file" id="tFile" accept="image/*" hidden></div>
-  <div class="kf"><label class="w" hidden style="display:none"><input type="checkbox" id="tDl" style="width:auto"> Unduh PDF ke perangkat ini</label>
-  <label class="w" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="tAr" checked disabled style="width:auto"> Arsipkan PDF ke Google Drive (otomatis, untuk rekap)</label>
-  <label class="w">Link folder Google Drive arsip<input id="tFd" placeholder="https://drive.google.com/drive/folders/…"><small id="tFdI">Ditempel sekali, tersimpan di server untuk semua admin.</small></label></div>
-  <div class="mb" style="margin-top:12px;flex-wrap:wrap"><button type="button" id="tX">Tutup</button><button type="button" class="ok" id="tGo" style="background:#25D366;border-color:#25D366">Tarik data &amp; bagikan ke grup WA →</button></div></div>`;
-  document.body.appendChild(m);const pad=ttdPad($('tCv'));
+  const tg=i=>{const d=dOf(i-1);return d.getDate()+' '+BLN[d.getMonth()].slice(0,3)};
+  m.innerHTML=`<style>
+  #tdlg .tk{width:min(460px,94vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;padding:16px 16px 14px;box-shadow:0 18px 50px rgba(15,23,42,.28);font:13px/1.4 'Segoe UI',system-ui,sans-serif;color:#1f2937}
+  #tdlg .th{display:flex;align-items:center;gap:8px;margin-bottom:10px}#tdlg .th h3{margin:0;font-size:16px;flex:1}
+  #tdlg .tx{width:30px;height:30px;border-radius:50%;border:0;background:#f1eef7;color:#4b3b9a;font-size:16px;cursor:pointer}
+  #tdlg .tl{display:block;font-size:11.5px;font-weight:700;color:#6b6585;margin:10px 0 4px;text-transform:uppercase;letter-spacing:.03em}
+  #tdlg .seg{display:flex;background:#f3f0f9;border-radius:10px;padding:3px;gap:3px}
+  #tdlg .seg button{flex:1;height:32px;border:0;border-radius:8px;background:transparent;font-weight:600;font-size:13px;font-family:inherit;color:#5b5568;cursor:pointer}
+  #tdlg .seg button.on{background:#fff;color:#4b3b9a;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  #tdlg .hr{display:flex;gap:5px}#tdlg .hr button{flex:1;padding:5px 2px;border:1px solid #e2dcef;border-radius:9px;background:#fff;font-weight:600;font-size:12px;font-family:inherit;color:#4b3b9a;cursor:pointer;line-height:1.2}
+  #tdlg .hr button small{display:block;font-weight:400;font-size:10.5px;color:#8a84a0}#tdlg .hr button.on{background:#4b3b9a;border-color:#4b3b9a;color:#fff}#tdlg .hr button.on small{color:#e6e0f7}
+  #tdlg .mg{padding:8px 10px;border:1px solid #e2dcef;border-radius:9px;background:#faf8ff;font-weight:600;color:#4b3b9a}
+  #tdlg .dua{display:grid;grid-template-columns:1fr 1fr;gap:8px}#tdlg input[type=text],#tdlg input:not([type]){width:100%;box-sizing:border-box;height:34px;border:1px solid #ddd6ea;border-radius:9px;padding:0 10px;font-size:13px;font-family:inherit}
+  #tdlg canvas{width:100%;height:110px;border:1.5px dashed #c9bcff;border-radius:10px;background:#fff;touch-action:none;display:block}
+  #tdlg .tt{display:flex;gap:12px;margin-top:4px;font-size:12px}#tdlg .tt button{border:0;background:none;color:#4b3b9a;font-weight:600;font-size:12px;font-family:inherit;cursor:pointer;padding:2px 0}
+  #tdlg .ck{display:flex;gap:8px;align-items:flex-start;margin:12px 0 4px;font-weight:600;cursor:pointer}#tdlg .ck input{width:18px;height:18px;margin:0;flex:none}
+  #tdlg .nt{font-size:11.5px;color:#8a84a0;margin:2px 0 0 26px}
+  #tdlg details{margin-top:8px;font-size:12px;color:#6b6585}#tdlg details summary{cursor:pointer}#tdlg details input{margin-top:6px}
+  #tdlg .go{width:100%;height:44px;margin-top:12px;border:0;border-radius:12px;background:#25D366;color:#fff;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}
+  </style><div class="tk"><div class="th"><h3>Tarik data PM</h3><button type="button" class="tx" id="tX" aria-label="Tutup">✕</button></div>
+  <span class="tl">Periode</span><div class="seg" id="tPer"><button type="button" data-v="hari">Harian</button><button type="button" data-v="minggu">Mingguan</button></div>
+  <div id="tHariW" style="margin-top:6px"><div class="hr" id="tHr">${[1,2,3,4,5].map(i=>`<button type="button" data-i="${i}">${HARI[i-1].slice(0,3)}<small>${tg(i)}</small></button>`).join('')}</div></div>
+  <div id="tMgW" style="margin-top:6px" hidden><div class="mg">Senin–Jumat · ${esc(rgTxt(st.senin))}</div></div>
+  <span class="tl">Format</span><div class="seg" id="tFmt"><button type="button" data-v="pdf">PDF</button><button type="button" data-v="xlsx">Excel</button></div>
+  <span class="tl">Penarik data</span><div class="dua"><input id="tNm" value="${esc(sv.nama||'')}" placeholder="Nama admin"><input id="tJab" value="${esc(sv.jab||'Admin SPPG')}" placeholder="Jabatan"></div>
+  <span class="tl">Tanda tangan</span><canvas id="tCv"></canvas><div class="tt"><button type="button" id="tClr">Hapus</button><button type="button" id="tGal">Ambil dari galeri</button><input type="file" id="tFile" accept="image/*" hidden></div>
+  <label class="ck"><input type="checkbox" id="tCek"> Data sudah saya periksa (jumlah PM, libur, absen, alergi)</label>
+  <div class="nt" id="tNt"></div>
+  <details id="tFdW"><summary>Folder Google Drive arsip</summary><input id="tFd" placeholder="https://drive.google.com/drive/folders/…"><small id="tFdI" style="display:block;margin-top:4px">Ditempel sekali, tersimpan di server untuk semua admin.</small></details>
+  <button type="button" class="go" id="tGo">Tarik &amp; bagikan →</button></div>`;
+  document.body.appendChild(m);const pad=ttdPad($('tCv'));let si=def;
+  const seg=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const upd=()=>{seg('tPer',per);seg('tFmt',fmt);$('tHariW').hidden=per!=='hari';$('tMgW').hidden=per==='hari';$('tHr').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===si));
+    $('tNt').textContent=fmt==='pdf'?'PDF otomatis diarsipkan ke Google Drive untuk rekap. File lama diberi label ARSIP.':'Excel hanya diunduh/dibagikan, tidak diunggah ke Google Drive.'};
+  $('tPer').onclick=e=>{const b=e.target.closest('button');if(b){per=b.dataset.v;upd()}};$('tFmt').onclick=e=>{const b=e.target.closest('button');if(b){fmt=b.dataset.v;upd()}};
+  $('tHr').onclick=e=>{const b=e.target.closest('button');if(b){si=+b.dataset.i;upd()}};upd();
   $('tClr').onclick=()=>pad.clear();$('tGal').onclick=()=>$('tFile').click();
   $('tFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>pad.load(r.result).catch(()=>toast('Gambar tidak bisa dibaca'));r.readAsDataURL(f)};
-  if(sv.ttd)$('tOld').onclick=()=>pad.load(sv.ttd);if(LST){pad.load(LST.ttd)}
-  $('tX').onclick=()=>m.remove();
-  apiPost({act:'getDrive'}).then(j=>{if(j.link&&!(window.FolderPusat&&FolderPusat.id('mpm.harian'))){$('tFd').value=j.link}}).catch(()=>{});fpKunci($('tFd'),'mpm.harian',null,'tFdI');
+  if(LST&&LST.ttd)pad.load(LST.ttd).catch(()=>{});else if(sv.ttd)pad.load(sv.ttd).catch(()=>{});
+  $('tX').onclick=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m)m.remove()});
+  apiPost({act:'getDrive'}).then(j=>{if(j.link&&!(window.FolderPusat&&FolderPusat.id('mpm.harian'))){$('tFd').value=j.link}if(!$('tFd').value)$('tFdW').open=true}).catch(()=>{});fpKunci($('tFd'),'mpm.harian',null,'tFdI');
   const ptg=()=>({nama:$('tNm').value.trim().toUpperCase(),jab:$('tJab').value.trim()});
-  $('tGo').onclick=async()=>{const p=ptg();if(!$('tCek').checked){$('tCek').closest('.tcek').scrollIntoView({block:'center'});return toast('Centang dulu: sudah memeriksa data')}if(!p.nama){$('tNm').focus();return toast('Nama admin wajib diisi')}if(!pad.has())return toast('Tanda tangan admin wajib diisi');
-    const dl=false,ar=true,fd=$('tFd').value.trim();if(ar&&!/[-\w]{25,}/.test(fd)){$('tFd').focus();return toast('Tempel link folder Google Drive yang benar')}
-    const si=+$('tHari').value,ttd=pad.data();window._tLast={si,nama:p.nama,jab:p.jab,ttd,dl,ar};try{localStorage.setItem('pm-ptg',JSON.stringify({nama:p.nama,jab:p.jab,ttd}))}catch(e){}
-    m.remove();busy('Menarik data '+sheetName(si)+'…',()=>tanpaTanda(async()=>{
+  $('tGo').onclick=async()=>{const p=ptg();if(!$('tCek').checked){$('tCek').closest('.ck').scrollIntoView({block:'center'});return toast('Centang dulu: data sudah diperiksa')}if(!p.nama){$('tNm').focus();return toast('Nama admin wajib diisi')}if(!pad.has())return toast('Tanda tangan wajib diisi');
+    const ar=fmt==='pdf',fd=$('tFd').value.trim();if(ar&&!/[-\w]{25,}/.test(fd)){$('tFdW').open=true;$('tFd').focus();return toast('Tempel link folder Google Drive yang benar')}
+    const ttd=pad.data(),mg=per==='minggu',sis=mg?[1,2,3,4,5]:[si];window._tLast={si,per,fmt,nama:p.nama,jab:p.jab,ttd};try{localStorage.setItem('pm-ptg',JSON.stringify({nama:p.nama,jab:p.jab,ttd,per,fmt}))}catch(e){}
+    const label=mg?'Minggu '+rgTxt(st.senin):sheetName(si);
+    m.remove();busy('Menarik data '+label+'…',()=>tanpaTanda(async()=>{
       if(ar)await apiPost({act:'setDrive',link:fd});
-      const c0=cur,J=await needPDF(true),d=new J({orientation:'landscape',unit:'mm',format:'a4',compress:true});d._mpmN=0;
-      toast('1/3 Menyiapkan tabel '+sheetName(si)+'…');try{cur=si;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}toast('2/3 Membuat PDF…');await pmPDF(null,d)}finally{cur=c0;render()}
-      let x0=195,y;if(d._rkY&&d._rkY+42<200){d.setPage(d._rkPg);y=d._rkY+8}else{y=(d.lastAutoTable&&d.lastAutoTable.finalY||150)+6;x0=215;if(y>165){d.addPage();y=20}}
-      const FN=d.getFontList()['Carlito']?'Carlito':'helvetica';d.setTextColor(0);d.setFont(FN,'normal');d.setFontSize(9);
-      d.text('Ditarik pada '+new Date().toLocaleString('id-ID'),x0,y);d.text('Petugas Penanggung Jawab Data,',x0,y+5);
-      try{d.addImage(await kecilkanSrc(ttd,360),'JPEG',x0,y+7,55,20,undefined,'FAST')}catch(e){}
-      d.setFont(FN,'bold');d.text(p.nama,x0,y+32);d.setFont(FN,'normal');if(p.jab)d.text(p.jab,x0,y+37);
-      mpmStamp(d,[si],p.nama);const _t=new Date(),_j=String(_t.getHours()).padStart(2,'0')+'.'+String(_t.getMinutes()).padStart(2,'0');const nm=`Data_PM_${iso(dOf(si-1))}_${HARI[si-1]}_ditarik_${iso(_t)}_jam_${_j}.pdf`;const blob=d.output('blob');
-      if(dl)await saveFile(nm,blob);let AJ=null,AE='';
-      if(ar){toast('3/3 Mengunggah ke Google Drive…');try{const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});AJ=await apiPost({act:'arsipPDF',name:nm,data:b64})}catch(e){AE=e.message||String(e)}}
-      hasilDlg({si,nm,blob,dl,ar,AJ,AE,p,teks:captionWA(si,p),full:ringkasWA(si,p)})}))}}
+      const _t=new Date(),_j=String(_t.getHours()).padStart(2,'0')+'.'+String(_t.getMinutes()).padStart(2,'0');
+      const dasar=mg?`Data_PM_${st.senin}_MINGGUAN`:`Data_PM_${iso(dOf(si-1))}_${HARI[si-1]}`;let nm,blob;
+      if(fmt==='xlsx'){toast('Membuat Excel…');
+        blob=await pmXLSX({sis,ret:true,kaki:['Ditarik pada '+_t.toLocaleString('id-ID'),'Petugas Penanggung Jawab Data,',p.nama,p.jab||'']});nm=`${dasar}_ditarik_${iso(_t)}_jam_${_j}.xlsx`}
+      else{const c0=cur,J=await needPDF(true),d=new J({orientation:'landscape',unit:'mm',format:'a4',compress:true});d._mpmN=0;
+        try{for(const x of sis){toast('Menyiapkan '+sheetName(x)+'…');cur=x;render();await new Promise(r=>setTimeout(r,150));try{deco()}catch(e){}await pmPDF(null,d)}}finally{cur=c0;render()}
+        let x0=195,y;if(d._rkY&&d._rkY+42<200){d.setPage(d._rkPg);y=d._rkY+8}else{d.setPage(d.getNumberOfPages());y=(d.lastAutoTable&&d.lastAutoTable.finalY||150)+6;x0=215;if(y>165){d.addPage();y=20}}
+        const FN=d.getFontList()['Carlito']?'Carlito':'helvetica';d.setTextColor(0);d.setFont(FN,'normal');d.setFontSize(9);
+        d.text('Ditarik pada '+_t.toLocaleString('id-ID'),x0,y);d.text('Petugas Penanggung Jawab Data,',x0,y+5);
+        try{d.addImage(await kecilkanSrc(ttd,360),'JPEG',x0,y+7,55,20,undefined,'FAST')}catch(e){}
+        d.setFont(FN,'bold');d.text(p.nama,x0,y+32);d.setFont(FN,'normal');if(p.jab)d.text(p.jab,x0,y+37);
+        mpmStamp(d,sis,p.nama);nm=`${dasar}_ditarik_${iso(_t)}_jam_${_j}.pdf`;blob=d.output('blob')}
+      let AJ=null,AE='';
+      if(ar){toast('Mengunggah ke Google Drive…');try{const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});AJ=await apiPost({act:'arsipPDF',name:nm,data:b64})}catch(e){AE=e.message||String(e)}}
+      hasilDlg({si:mg?0:si,label,nm,blob,dl:false,ar,AJ,AE,p,teks:mg?captionMinggu(p):captionWA(si,p),full:mg?captionMinggu(p):ringkasWA(si,p)})}))}}
+function captionMinggu(ptg){const L=[`*DATA PM MINGGUAN — ${rgTxt(st.senin)}*`,SPPG,''];let tot=0;
+  for(let i=1;i<=5;i++){try{const p=paketHari(i),lib=p.sekolah.filter(s=>s.libur&&!s.nonaktif).length;tot+=p.total;L.push(`${HARI[i-1]} ${tglTxt(dOf(i-1))}: *${fmtN(p.total)}* PM (kecil ${fmtN(p.kecil)} · besar ${fmtN(p.besar)})${lib?' · libur '+lib:''}`)}catch(e){}}
+  const now=new Date();L.push('',`Jumlah 5 hari: *${fmtN(tot)}* porsi`,'',`Ditarik: ${ptg&&ptg.nama?ptg.nama:'-'} · ${now.toLocaleDateString('id-ID',{day:'numeric',month:'short'})} ${now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`,'Rincian lengkap di file terlampir.');
+  let s=L.join('\n');if(s.length>1000)s=s.slice(0,995)+'…';return s}
 
 function captionWA(si,ptg){/* caption WhatsApp ringkas, maks ±1000 karakter (batas keterangan media WA 1024) */
   const p=paketHari(si);const per={};for(const s of p.sekolah){if(s.nonaktif)continue;const k=s.kategori||'LAIN';per[k]=per[k]||{n:0,lib:0};per[k].n+=s.total;if(s.libur)per[k].lib++}
@@ -2010,19 +2044,19 @@ function captionWA(si,ptg){/* caption WhatsApp ringkas, maks ±1000 karakter (ba
 function hasilDlg(o){document.querySelectorAll('#hdlg').forEach(x=>x.remove());const m=document.createElement('div');m.id='hdlg';m.className='mdl';const url=URL.createObjectURL(o.blob);
   const st=[];if(o.dl)st.push(`<div class="hs ok"><b>✓ PDF diunduh ke perangkat</b><small>${esc(o.nm)}</small></div>`);
   if(o.ar)st.push(o.AJ?`<div class="hs ok"><b>✓ Diarsipkan ke Google Drive</b><small>${esc((o.AJ.folder?o.AJ.folder+' › ':'')+o.AJ.name)}${o.AJ.arsip?'<br>'+o.AJ.arsip+' versi lama diberi label ARSIP':''}</small>${o.AJ.url?`<a href="${esc(o.AJ.url)}" target="_blank" rel="noopener">Buka di Drive ↗</a>`:''}</div>`:`<div class="hs no"><b>✕ Gagal arsip ke Google Drive</b><small>${esc(o.AE)}</small></div>`);
-  m.innerHTML=`<div class="hbox"><div class="hhd"><span class="hic">✓</span><div><h3>Laporan siap</h3><p>${esc(sheetName(o.si))} · PDF + keterangan dikirim sekaligus.</p></div></div>
+  m.innerHTML=`<div class="hbox"><div class="hhd"><span class="hic">✓</span><div><h3>Laporan siap</h3><p>${esc(o.label||sheetName(o.si))} · file + keterangan dikirim sekaligus.</p></div></div>
    <div class="hgr"><div class="htw"><label class="htl">Keterangan untuk WhatsApp <small id="hCnt"></small></label><textarea id="hTx" spellcheck="false" maxlength="1000">${esc(o.teks)}</textarea></div>
    <div class="hact">${st.join('')}<button type="button" class="hwa" id="hWA"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg> Bagikan ke grup WhatsApp</button>
-   <div class="h2"><button type="button" id="hCp">Salin teks</button><button type="button" id="hOp">Buka PDF</button><button type="button" id="hDl">⬇ Unduh PDF</button></div>
+   <div class="h2"><button type="button" id="hCp">Salin teks</button><button type="button" id="hOp">Buka file</button><button type="button" id="hDl">⬇ Unduh file</button></div>
    ${o.ar&&!o.AJ?'<button type="button" id="hRt">↻ Unggah ulang ke Google Drive</button>':''}<div class="h2"><button type="button" id="hEd">← Ubah isian</button><button type="button" id="hNew">Selesai</button></div></div></div></div>`;
   document.body.appendChild(m);const T=()=>$('hTx').value;const close=()=>{m.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
   const cnt=()=>{const n=T().length;$('hCnt').textContent=n+' / 1000 karakter';$('hCnt').style.color=n>1000?'#C0392B':'#5a6b7d'};$('hTx').oninput=cnt;cnt();
-  $('hWA').onclick=async()=>{const f=new File([o.blob],o.nm,{type:'application/pdf'}),cap=T().slice(0,1000);try{await salinTeks(cap)}catch(e){}
+  $('hWA').onclick=async()=>{const f=new File([o.blob],o.nm,{type:o.blob.type||'application/pdf'}),cap=T().slice(0,1000);try{await salinTeks(cap)}catch(e){}
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:o.nm,text:cap});toast('Kalau keterangan tidak ikut di WhatsApp, tekan lama kolom ketik lalu Tempel')}catch(e){}return}
-    await saveFile(o.nm,o.blob);window.open('https://wa.me/?text='+encodeURIComponent(cap),'_blank','noopener');toast('PDF diunduh — lampirkan file itu di chat WhatsApp yang terbuka')};
+    await saveFile(o.nm,o.blob);window.open('https://wa.me/?text='+encodeURIComponent(cap),'_blank','noopener');toast('File diunduh — lampirkan file itu di chat WhatsApp yang terbuka')};
   if($('hRt'))$('hRt').onclick=async()=>{const b=$('hRt');b.disabled=true;b.textContent='Mengunggah…';try{const b64=await keB64(o.blob);o.AJ=await apiPost({act:'arsipPDF',name:o.nm,data:b64});o.AE='';close();hasilDlg(o)}catch(e){b.disabled=false;b.textContent='↻ Unggah ulang ke Google Drive';toast('Gagal: '+(e.message||e))}};
   $('hCp').onclick=async()=>toast(await salinTeks(o.full||T())?'Teks lengkap disalin':'Gagal menyalin');
-  $('hDl').onclick=async()=>{try{await saveFile(o.nm,o.blob);toast('PDF diunduh: '+o.nm)}catch(e){toast('Gagal mengunduh')}};$('hOp').onclick=()=>window.open(url,'_blank','noopener');
+  $('hDl').onclick=async()=>{try{await saveFile(o.nm,o.blob);toast('File diunduh: '+o.nm)}catch(e){toast('Gagal mengunduh')}};$('hOp').onclick=()=>window.open(url,'_blank','noopener');
   $('hEd').onclick=()=>{close();tarikDlg()};$('hNew').onclick=()=>{close();window._tLast=null}}
 document.addEventListener('click',e=>{if(e.target.closest('#pmTarik')){e.stopPropagation();tarikDlg()}},true);
 /* ===== ARSIP MINGGUAN KE GOOGLE DRIVE: Data PM mingguan + Data rinci ===== */
@@ -2192,9 +2226,9 @@ async function pmDOCX2(fn){const t=document.querySelector('#view table');let x=w
   await docxBody(x,fn,img&&img.blob)}
 
 /* ===== Excel Data PM sesuai tampilan aplikasi ===== */
-async function pmXLSX(){if(!window.XLSX)throw new Error('Pustaka Excel belum termuat');const wb=XLSX.utils.book_new();const c0=cur;const used=new Set();
+async function pmXLSX(o){o=(o&&o.sis)?o:{};if(!window.XLSX)throw new Error('Pustaka Excel belum termuat');const wb=XLSX.utils.book_new();const c0=cur;const used=new Set();
   const rgb=c=>{const m=String(c).match(/[\d.]+/g);if(!m||(m.length>3&&+m[3]===0))return null;return m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('').toUpperCase()};
-  try{for(let si=0;si<M.sheets.length;si++){cur=si;render();await new Promise(r=>setTimeout(r,120));try{deco()}catch(e){}
+  try{for(const si of (o.sis||[...Array(M.sheets.length).keys()])){cur=si;render();await new Promise(r=>setTimeout(r,120));try{deco()}catch(e){}
     const t=document.querySelector('#view table');if(!t)continue;const vis=e=>getComputedStyle(e).display!=='none';
     const ws={},merges=[],occ=[],WR=[];const TOP=3;let maxc=0;const colW=[];
     const title=['DATA PM MINGGUAN — '+SPPG,`Periode ${rgTxt(st.senin)} · ${sheetName(si)}`];
@@ -2218,9 +2252,11 @@ async function pmXLSX(){if(!window.XLSX)throw new Error('Pustaka Excel belum ter
     ws['!cols']=Array.from({length:maxc},(_,i)=>({wch:Math.max(5,Math.round((colW[i]||60)/6.2))}));if(sn){const K=[...sn.cells].find(x=>x.querySelector&&x.querySelector('.k2h'));}
     ws['!freeze']={xSplit:0,ySplit:TOP+1};
     const cw=ws['!cols'].map(x=>x.wch);WR.forEach(w=>{let W=0;for(let x=0;x<w.cs;x++)W+=cw[w.c+x]||8;W=Math.max(4,W-2)*(10/w.fz)*1.05;const L=w.v.split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/W)),0);const need=L*w.fz*1.32+6;let have=0;for(let y=0;y<w.rs;y++)have+=(rh[w.R+y]||{hpt:15}).hpt;if(need>have){const add=(need-have)/w.rs;for(let y=0;y<w.rs;y++)rh[w.R+y]={hpt:Math.ceil((rh[w.R+y]||{hpt:15}).hpt+add)}}});
+    if(o.kaki&&o.kaki.length){XLSX.utils.sheet_add_aoa(ws,o.kaki.map(x=>[x]),{origin:{r:TOP+rows.length+1,c:0}});o.kaki.forEach((x,i)=>{const a=XLSX.utils.encode_cell({r:TOP+rows.length+1+i,c:0});if(ws[a])ws[a].s={font:{name:'Calibri',sz:10,bold:i===2}}})}
     let nm=String(sheetName(si)).replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31)||('Sheet'+si);while(used.has(nm))nm=nm.slice(0,28)+'_'+si;used.add(nm);XLSX.utils.book_append_sheet(wb,ws,nm)}}
   finally{cur=c0;render()}
-  await saveFile(`Data_PM_${safeN(rgTxt(st.senin))}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]))}
+  const _xb=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});if(o.ret)return _xb;
+  await saveFile(`Data_PM_${safeN(rgTxt(st.senin))}.xlsx`,_xb)}
 
 function jarakDlg(){if(!isAdmin())return toast('Masuk sebagai admin dulu untuk mengatur jarak');document.querySelectorAll('#jdlg').forEach(x=>x.remove());const J=st.jarak||{};const m=document.createElement('div');m.id='jdlg';m.className='mdl';
   m.innerHTML=`<div style="width:min(520px,94vw);max-height:86vh;overflow:auto"><b style="font-size:15px">📏 Jarak dari SPPG ke sekolah/pos (km)</b><p style="margin:6px 0 10px;color:#5a6b7d">Diisi sekali. Ikut tersimpan di PDF MPM untuk Generator BAST & Log Driver.</p>${blocks().map(b=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">${esc(b.nm)}</span><input data-jr="${esc(b.nm)}" inputmode="decimal" placeholder="km" value="${esc(J[b.nm]??'')}" style="width:90px;padding:5px;border:1px solid #c8d3df;border-radius:6px"></label>`).join('')}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="kb" data-jx>Batal</button><button class="kb" data-js style="font-weight:700">Simpan</button></div></div>`;
