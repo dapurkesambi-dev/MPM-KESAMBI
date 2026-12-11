@@ -892,7 +892,7 @@ function perBar(){const L=liveSt(),tm=monOf(todayJ()),ws=new Set([...Object.keys
   const arr=[...ws].sort(),cs=st.senin,i=arr.indexOf(cs),m=VWm||'live';
   const tag=s=>s<L.senin?'Arsip':s===L.senin?'Minggu berjalan':'Rencana';
   return `<button class="pnav" data-wk="${arr[i-1]||''}" ${i>0?'':'disabled'}>‹</button><select id="perSel">${arr.map(s=>`<option value="${s}"${s===cs?' selected':''}>${rgTxt(s)} · ${tag(s)}${s<L.senin&&!(L.arsip||{})[s]?' (kosong)':''}</option>`).join('')}</select><button class="pnav" data-wk="${arr[i+1]||''}" ${i<arr.length-1?'':'disabled'}>›</button>
-  <span class="pbadge ${m}">${m==='arsip'?'🔒 Arsip — hanya lihat':m==='plan'?'📝 Rencana produksi':'● Minggu berjalan'}</span>${VW?`<button class="pnav now" data-wk="${L.senin}">Kembali ke minggu ini</button>`:''}<button class="pnav pdl" id="pmDl">⬇ Unduh</button><button class="pnav pdl" id="pmTarik" title="Tarik data harian: tanda tangan petugas, PDF, arsip Drive, ringkasan WA">🖊 Tarik data harian</button>${isAdmin0()&&cur>0&&m!=='arsip'?'<button class="pnav pdl" id="pmCopy" title="Salin centang, jumlah manual & absen hari ini ke hari lain">⧉ Salin ke hari lain</button>':''}${lewat()?(terkunci()?`<span class="pkunci">🔒 Hari sudah lewat · terkunci${pin?' <button class="pnav" id="pmBuka">Buka kunci</button>':''}</span>`:`<span class="pkunci buka">🔓 Kunci dibuka <button class="pnav" id="pmKunci">Kunci lagi</button></span>`):''}<span class="ptoday">Hari ini: ${tglTxt(new Date(todayJ()+'T00:00:00'))}</span>`}
+  <span class="pbadge ${m}">${m==='arsip'?'🔒 Arsip — hanya lihat':m==='plan'?'📝 Rencana produksi':'● Minggu berjalan'}</span>${VW?`<button class="pnav now" data-wk="${L.senin}">Kembali ke minggu ini</button>`:''}<button class="pnav pdl" id="pmDl">⬇ Unduh</button><button class="pnav pdl" id="pmTarik" title="Tarik data harian: tanda tangan petugas, PDF, arsip Drive, ringkasan WA">🖊 Tarik data harian</button>${isAdmin0()&&cur>0&&m!=='arsip'?'<button class="pnav pdl" id="pmCopy" title="Salin centang, jumlah manual & absen hari ini ke hari lain">⧉ Salin ke hari lain</button>':''}${isAdmin0()?'<button class="pnav pdl" id="pmCopyW" title="Salin data PM (centang & jumlah) minggu yang sedang dibuka ke minggu lain">⧉ Salin ke minggu lain</button>':''}${lewat()?(terkunci()?`<span class="pkunci">🔒 Hari sudah lewat · terkunci${pin?' <button class="pnav" id="pmBuka">Buka kunci</button>':''}</span>`:`<span class="pkunci buka">🔓 Kunci dibuka <button class="pnav" id="pmKunci">Kunci lagi</button></span>`):''}<span class="ptoday">Hari ini: ${tglTxt(new Date(todayJ()+'T00:00:00'))}</span>`}
 
 function sheetName(i){if(i===0)return 'DATA BASE';return `${HARI[i-1]} ${tglTxt(dOf(i-1))}`}
 function titleCell(i){if(i===0){const a=dOf(0),b=dOf(4);return a.getMonth()===b.getMonth()?`DATA PM ${a.getDate()}-${b.getDate()} ${BLN[a.getMonth()]} ${a.getFullYear()}`:`DATA PM ${a.getDate()} ${BLN[a.getMonth()]} - ${b.getDate()} ${BLN[b.getMonth()]} ${b.getFullYear()}`}return 'DATA PM '+tglTxt(dOf(i-1))}
@@ -1195,6 +1195,34 @@ function salinHariDlg(){if(!isAdmin0())return toast('Masuk admin dulu');if(cur<1
     try{clearCache()}catch(e){}render();queue();if(rdUbah)try{saveRD()}catch(e){}
     d.style.display='none';toast('Data '+sheetName(cur)+' disalin ke '+T.map(i=>HARI[i-1]).join(', ')+' — bisa dibatalkan lewat Riwayat')}}
 window.salinHariDlg=salinHariDlg;
+/* ===== SALIN-MINGGU (11 Des 2026): salin data PM satu minggu (Senin–Jumat) ke minggu lain ===== */
+function salinMingguDlg(){if(!isAdmin0())return toast('Masuk admin dulu');
+  const L=liveSt(),src=st.senin,ws=new Set([...Object.keys(L.rencana||{}),L.senin]);for(let i=1;i<=6;i++)ws.add(addD(L.senin,7*i));
+  const T0=[...ws].filter(s=>s>=L.senin&&s!==src).sort();if(!T0.length)return toast('Tidak ada minggu tujuan');
+  const nx=addD(src,7),tag=s=>s===L.senin?'Minggu berjalan':'Rencana',ada=s=>s===L.senin||!!(L.rencana||{})[s];
+  let d=$('smDlg');if(!d){d=document.createElement('div');d.id='smDlg';d.style.cssText='position:fixed;inset:0;z-index:9997;background:rgba(30,20,40,.45);display:flex;align-items:center;justify-content:center;padding:12px';document.body.appendChild(d)}
+  d.innerHTML=`<div style="background:#fff;border-radius:14px;width:min(420px,100%);max-height:92vh;overflow:auto;padding:20px;font:13.5px/1.45 'IBM Plex Sans',system-ui,sans-serif;color:#1f2937;box-shadow:0 10px 30px rgba(0,0,0,.2)">
+   <b style="font-size:16px">Salin data PM ${esc(rgTxt(src))}</b><p style="margin:6px 0 12px;color:#5b5568">Centang sekolah/kelas yang masuk atau libur dan jumlah PM yang diubah manual pada <b>Senin–Jumat</b> minggu ini akan disalin ke hari yang sama di minggu tujuan. Data minggu tujuan akan <b>diganti</b>.</p>
+   <div style="font-weight:600;margin-bottom:6px">Salin ke minggu:</div>
+   ${T0.map(s=>`<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #ece6f2;border-radius:9px;margin-bottom:6px;cursor:pointer"><input type="checkbox" data-w="${s}" ${s===nx?'checked':''} style="width:18px;height:18px">${esc(rgTxt(s))} <span style="color:#9a94a6;font-size:12px">· ${tag(s)}${ada(s)&&s!==L.senin?' · sudah ada isian':''}</span></label>`).join('')}
+   <label style="display:flex;align-items:center;gap:8px;margin:10px 0 2px;cursor:pointer"><input type="checkbox" id="smAbs" style="width:18px;height:18px">Sertakan daftar absen (Izin/Sakit/Alpa)</label>
+   <p style="margin:2px 0 14px 26px;font-size:12px;color:#8a8496">Biasanya tidak dicentang, karena absen berbeda tiap minggu.</p>
+   <div style="display:flex;gap:8px"><button type="button" data-x style="flex:1;min-height:40px;border:1px solid #e2dbea;background:#fff;border-radius:10px;font:600 13px system-ui">Batal</button><button type="button" data-ok style="flex:2;min-height:40px;border:0;background:#6b5b8c;color:#fff;border-radius:10px;font:600 13px system-ui">Salin sekarang</button></div></div>`;
+  d.style.display='flex';d.querySelector('[data-x]').onclick=()=>{d.style.display='none'};
+  d.querySelector('[data-ok]').onclick=()=>{const T=[...d.querySelectorAll('[data-w]:checked')].map(x=>x.dataset.w);if(!T.length)return toast('Pilih minimal satu minggu tujuan');
+    const ab=d.querySelector('#smAbs').checked,n=M.sheets.length;
+    const asal=st.ov.slice(1).map(o=>JSON.parse(JSON.stringify(o||{})));while(asal.length<n-1)asal.push({});
+    for(const w of T){const lama=(w===L.senin?L.ov.slice(1):((L.rencana||{})[w]||[]));
+      const baru=asal.map((o,i)=>{const x=JSON.parse(JSON.stringify(o)),old=lama[i]||{};if(!ab){for(const k in x)if(/^ABS\d+$/.test(k))delete x[k];for(const k in old)if(/^ABS\d+$/.test(k))x[k]=old[k]}return x});
+      if(w===L.senin){for(let i=0;i<baru.length;i++)L.ov[i+1]=baru[i]}
+      else{L.rencana=L.rencana||{};L.rencana[w]=JSON.parse(JSON.stringify(baru))}
+      if(VW===w&&st!==L){st.ov=[st.ov[0],...JSON.parse(JSON.stringify(baru))]}}
+    try{clearCache()}catch(e){}
+    if(!API())try{localStorage.setItem('pm-st',JSON.stringify(liveSt()))}catch(e){}
+    dirty=true;setS('Menyimpan…');clearTimeout(qt);qt=setTimeout(push,800);
+    render();d.style.display='none';toast('Data PM '+rgTxt(src)+' disalin ke '+T.map(rgTxt).join(', ')+' — bisa dibatalkan lewat Riwayat')}}
+window.salinMingguDlg=salinMingguDlg;
+document.addEventListener('click',e=>{if(e.target.closest('#pmCopyW'))salinMingguDlg()});
 /* ===== kunci hari yang sudah lewat ===== */
 document.addEventListener('click',e=>{const b=e.target.closest('#pmBuka,#pmKunci');if(!b)return;
   if(b.id==='pmKunci'){delete BUKA[cur];render();toast(sheetName(cur)+' dikunci lagi');return}
@@ -1880,7 +1908,7 @@ body.hp #hpv{padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-
   function viewMenu(){const ps=document.getElementById('perSel');const it=(k,i,bg,l,s,lk)=>`<button class="xit${lk&&!pin?' lk':''}" data-mn="${k}"><i style="background:${bg}">${i}</i>${l}${s?`<small>${s}</small>`:''}</button>`;
     return `<div class="xh"><div class="xt1"><b>Menu · Manajemen PM</b><small>${pin?'🔓 admin':'tamu'}</small></div></div>
       <div class="xwk"><div>Minggu aktif<br><b>${esc(rgTxt(st.senin))}</b></div>${ps?`<select data-wk>${ps.innerHTML}</select>`:''}</div>
-      <div class="xsec">DATA</div><div class="xgr">${it('rk','📊','#eef2ff','Rekap','seminggu')}${it('pm','📋','#fff1ea','Data PM','per hari')}${it('ri','👥','#ecfdf5','Data Rinci','',1)}${it('absen','✅','#fff7ed','Absen','harian',1)}${it('kpm','🏫','#eef2ff','Tambah KPM','',1)}${it('rinciL','✏️','#f3e8ff','Ubah data','rinci',1)}${it('salin','⧉','#eef2ff','Salin hari','ke hari lain',1)}${it('hist','↶','#fff7ed','Riwayat','& kembalikan',1)}${it('reload','⟳','#f1f5f9','Muat ulang','data')}${it('laptop','💻','#f1f5f9','Mode laptop','')}</div>
+      <div class="xsec">DATA</div><div class="xgr">${it('rk','📊','#eef2ff','Rekap','seminggu')}${it('pm','📋','#fff1ea','Data PM','per hari')}${it('ri','👥','#ecfdf5','Data Rinci','',1)}${it('absen','✅','#fff7ed','Absen','harian',1)}${it('kpm','🏫','#eef2ff','Tambah KPM','',1)}${it('rinciL','✏️','#f3e8ff','Ubah data','rinci',1)}${it('salin','⧉','#eef2ff','Salin hari','ke hari lain',1)}${it('salinw','⧉','#eef2ff','Salin minggu','ke minggu lain',1)}${it('hist','↶','#fff7ed','Riwayat','& kembalikan',1)}${it('reload','⟳','#f1f5f9','Muat ulang','data')}${it('laptop','💻','#f1f5f9','Mode laptop','')}</div>
       <div class="xsec">LAPORAN &amp; UNDUH</div><div class="xgr">${it('tarik','✍️','#fbd3c2','Tarik data','',1)}${it('pdf','📄','#fff1ea','PDF harian','')}${it('pdfm','📚','#fff1ea','PDF mingguan','')}${it('xls','📊','#ecfdf5','Excel','')}${it('doc','📝','#eef2ff','Word','')}${it('drive','🗂','#f0fdf4','Rekap','ke Drive',1)}${it('wa','💬','#ecfdf5','Ringkasan','WhatsApp')}</div>
       ${pin?`<div class="xsec">APLIKASI TERHUBUNG</div><div class="xgr">${it('bast','🚚','#eef2ff','Generator','BAST')}</div>`:''}
       <div class="xsec">AKUN</div><div class="xgr">${it('adm',pin?'🚪':'🔐',pin?'#fef2f2':'#f1f5f9',pin?'Keluar':'Masuk',pin?'admin':'admin')}</div><div style="height:12px"></div>`}
@@ -1903,6 +1931,7 @@ body.hp #hpv{padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-
     else if(k==='bast'){if(!pin)return $('admin').click();window.open('https://bastkesambi.netlify.app/','_blank','noopener')}
     else if(k==='reload')location.reload();
     else if(k==='salin'){if(!pin)return $('admin').click();salinHariDlg()}
+    else if(k==='salinw'){if(!pin)return $('admin').click();salinMingguDlg()}
     else if(k==='hist'){if(!pin)return $('admin').click();riwayatDlg()}
     else if(k==='laptop')keLaptop();
     else if(k==='absen'){if(!pin)return $('admin').click();keLaptop(()=>{$('rinciBtn').click();setTimeout(()=>{try{absenDlg()}catch(e){}},400)})}
